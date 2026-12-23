@@ -6,7 +6,7 @@
  * whether five mocks in a row were getting better. Both are already in the stored
  * submissions, question by question.
  *
- * Only the latest attempt at a paper counts, the same rule the 專項強化集 uses: a
+ * Only the latest attempt at a paper counts, the same rule 錯題複習 uses: a
  * retake is the learner's current standing, not an extra data point.
  */
 import { latestAttempts, SECTIONS } from "./weakQuestions.js";
@@ -51,6 +51,85 @@ export function sectionAccuracy(assessments = [], results = []) {
   })).filter((row) => row.asked > 0);
 }
 
+// The real test scores three parts out of 60 and fails anyone under 19 in any one of
+// them, whatever the total: https://www.jlpt.jp/e/guideline/results.html
+const SCORED_PARTS = [
+  ["言語知識", ["文字・語彙", "文法"]],
+  ["読解", ["読解"]],
+  ["聴解", ["聴解"]],
+];
+const PART_MINIMUM = 19;
+const PASS_TOTAL = { N3: 95, N2: 90 };
+
+/**
+ * A 全題型模考 read the way the real result is.
+ *
+ * shortcut: right answers ÷ questions × 60. The real score is scaled by item difficulty,
+ * which cannot be worked out here, so the page must call this an estimate.
+ */
+export function passEstimate(exam, answers = {}) {
+  if (exam?.kind !== "full") return null; // a short paper has too few questions per part
+  const parts = SCORED_PARTS.map(([name, sections]) => {
+    let asked = 0;
+    let correct = 0;
+    exam.questions.forEach((question, index) => {
+      if (!sections.includes(question.section)) return;
+      asked += 1;
+      if (answers[index] === question.answer) correct += 1;
+    });
+    const score = asked ? Math.round((correct / asked) * 60) : 0;
+    return { name, asked, correct, score, passed: score >= PART_MINIMUM };
+  });
+  return {
+    parts,
+    minimum: PART_MINIMUM,
+    passTotal: PASS_TOTAL[exam.level],
+    total: parts.reduce((sum, part) => sum + part.score, 0),
+  };
+}
+
+/** The app's own mark (60 %), and on a full paper no part under the minimum either. */
+export function isPassed(exam, result) {
+  return (
+    (Number(result.score) || 0) >= exam.threshold &&
+    (passEstimate(exam, result.answers)?.parts.every((part) => part.passed) ?? true)
+  );
+}
+
+/**
+ * Right-answer rate per 大問, weakest first, over the papers and 分科練習 together.
+ * A practice question that was missed counts as wrong until its review clears it.
+ */
+export function typeAccuracy({ assessments = [], results = [], practice = [], practiceAnswers = {}, drills = [] }) {
+  const rows = new Map();
+  const count = (level, section, type, right) => {
+    const key = `${level} ${type}`;
+    const row = rows.get(key) || { key, level, section, type, answered: 0, correct: 0 };
+    row.answered += 1;
+    if (right) row.correct += 1;
+    rows.set(key, row);
+  };
+  const latest = latestAttempts(results);
+  for (const exam of assessments) {
+    const answers = latest.get(exam.id)?.answers || {};
+    exam.questions.forEach((question, index) => {
+      if (answers[index] !== undefined && answers[index] !== null)
+        count(exam.level, question.section, question.type, answers[index] === question.answer);
+    });
+  }
+  const records = new Map(drills.map((record) => [record.id, record]));
+  for (const { question, level } of practice) {
+    const record = records.get(question.id);
+    const picked = practiceAnswers[question.id];
+    if (record || picked !== undefined)
+      count(level, question.section, question.type, record ? Boolean(record.correct) : picked === question.answer);
+  }
+  return [...rows.values()]
+    .filter((row) => row.answered >= MIN_ASKED)
+    .map((row) => ({ ...row, percent: percent(row.correct, row.answered) }))
+    .sort((a, b) => a.percent - b.percent);
+}
+
 /** Each paper's latest score, in the order the learner meets them. */
 export function scoreTrend(assessments = [], results = []) {
   const latest = latestAttempts(results);
@@ -66,7 +145,7 @@ export function scoreTrend(assessments = [], results = []) {
         period: exam.unlockPeriod,
         threshold: exam.threshold,
         score: Number(result.score) || 0,
-        passed: (Number(result.score) || 0) >= exam.threshold,
+        passed: isPassed(exam, result),
         completedAt: result.completedAt,
       };
     })

@@ -17,21 +17,53 @@ export function speechSegments(text) {
     .filter((segment) => segment.text);
 }
 
-export function speakJapanese(text, { rate = 0.85, voiceURI = "" } = {}) {
+// Chrome drops the end event of an utterance nothing refers to any more.
+let lastUtterance = null;
+
+export function speakJapanese(text, { rate = 0.85, voiceURI = "" } = {}, onEnd) {
   if (!("speechSynthesis" in window)) return false;
   window.speechSynthesis.cancel();
   const voice = getJapaneseVoices().find((item) => item.voiceURI === voiceURI) || getJapaneseVoices()[0];
-  for (const segment of speechSegments(text)) {
+  const segments = speechSegments(text);
+  segments.forEach((segment, index) => {
     const utterance = new SpeechSynthesisUtterance(segment.text);
     utterance.lang = "ja-JP";
     utterance.rate = rate;
     utterance.pitch = segment.pitch;
     if (voice) utterance.voice = voice;
+    if (onEnd && index === segments.length - 1) {
+      utterance.onend = onEnd;
+      lastUtterance = utterance;
+    }
     window.speechSynthesis.speak(utterance);
-  }
+  });
   return true;
 }
 
 export function stopSpeech() {
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+}
+
+/**
+ * Questions back to back, with a pause to answer after each. Returns a stop function.
+ * `speak` is a parameter only so the order can be checked without a browser.
+ */
+export function playQuestions(texts, settings, { onQuestion, onDone, gapMs = 10000, speak = speakJapanese }) {
+  let stopped = false;
+  let timer = null;
+  const play = (index) => {
+    if (stopped) return;
+    if (index >= texts.length) return onDone();
+    onQuestion(index);
+    const started = speak(texts[index], settings, () => {
+      if (!stopped) timer = setTimeout(() => play(index + 1), gapMs);
+    });
+    if (!started) onDone();
+  };
+  play(0);
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+    stopSpeech();
+  };
 }

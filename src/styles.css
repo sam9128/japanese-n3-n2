@@ -5,14 +5,12 @@
   font-synthesis: none;
   --ink: #17251e;
   --green: #173d2d;
-  --moss: #53745e;
+  --moss: #4a6a55;
   --pale: #e6ece4;
   --line: #d7ddd4;
-  /* 9-10px captions in the data panels. #717d74 is the grey the rest of the page
-     uses at 11px and up; at this size it measures 4.30 against white, under the
-     4.5 that AA asks of small text. This measures 4.96, and 4.96 on the #fbfcfb
-     run rows as well. */
-  --caption: #657168;
+  /* The one grey for secondary text: over 4.5 on white and on every panel tint. */
+  --caption: #59655d;
+  --shell: 1760px;
   --paper: #fbfcf8;
   --red: #a85043;
   --gold: #c79a4c;
@@ -46,7 +44,8 @@ a {
   border-bottom: 1px solid var(--line);
   display: flex;
   align-items: center;
-  padding: 0 34px;
+  /* Lines the bar up with the content under it at every width. */
+  padding: 0 calc(max(0px, (100vw - var(--shell)) / 2) + clamp(28px, 5vw, 74px));
   position: sticky;
   top: 0;
   z-index: 40;
@@ -71,9 +70,9 @@ a {
 }
 .brand span {
   display: block;
-  font: 600 9px "Noto Sans TC";
+  font: 600 11px "Noto Sans TC";
   letter-spacing: 0.22em;
-  color: #758278;
+  color: var(--caption);
   margin-top: 2px;
 }
 .topbar nav {
@@ -86,7 +85,7 @@ a {
   border: 0;
   background: none;
   padding: 0 16px;
-  color: #66736a;
+  color: var(--caption);
   cursor: pointer;
   position: relative;
 }
@@ -113,8 +112,8 @@ a {
   color: var(--green);
 }
 .header-progress span {
-  font-size: 11px;
-  color: #778078;
+  font-size: 12px;
+  color: var(--caption);
 }
 .hamburger {
   display: none;
@@ -126,64 +125,18 @@ a {
   display: none;
 }
 .app-body {
-  display: grid;
-  grid-template-columns: 176px minmax(0, 1fr);
-  max-width: 1500px;
+  max-width: var(--shell);
   margin: auto;
 }
-.period-rail {
-  min-height: calc(100vh - 72px);
-  border-right: 1px solid var(--line);
-  padding: 30px 20px;
-  background: #f7f8f4;
-}
-.period-rail > div {
-  margin: 0 8px 20px;
-}
-.period-rail small,
 .eyebrow {
   display: block;
   color: var(--moss);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.2em;
 }
-.period-rail > div strong {
-  font-family: "Noto Serif JP";
-}
-.period-rail button {
-  width: 100%;
-  border: 0;
-  background: none;
-  border-left: 2px solid transparent;
-  padding: 9px 10px;
-  display: flex;
-  justify-content: space-between;
-  cursor: pointer;
-  color: #6b766e;
-  text-align: left;
-}
-.period-rail button b {
-  font-size: 9px;
-  letter-spacing: 0.08em;
-}
-.period-rail button.active {
-  background: #e5ebe3;
-  border-left-color: var(--green);
-  color: var(--green);
-}
-.period-rail p {
-  font-size: 11px;
-  line-height: 1.7;
-  color: #788079;
-  margin: 25px 10px;
-}
-.period-rail p strong {
-  font-size: 20px;
-  color: var(--green);
-}
 .app-body > main {
-  padding: 50px clamp(28px, 5vw, 74px) 90px;
+  padding: 24px clamp(28px, 5vw, 74px) 90px;
   min-width: 0;
 }
 .page-intro,
@@ -192,18 +145,18 @@ a {
   justify-content: space-between;
   gap: 32px;
   align-items: flex-start;
-  margin-bottom: 32px;
+  margin-bottom: 22px;
 }
 .page-intro h1,
 .page-title h1 {
-  font: 700 clamp(27px, 3vw, 42px) "Noto Serif JP";
+  font: 700 clamp(25px, 2.4vw, 34px) "Noto Serif JP";
   letter-spacing: 0.04em;
   margin: 9px 0;
   color: #183828;
 }
 .page-intro p,
 .page-title p {
-  color: #68736a;
+  color: var(--caption);
   margin: 0;
   line-height: 1.8;
 }
@@ -213,8 +166,7 @@ a {
 .page-title h1 {
   margin-bottom: 4px;
 }
-/* Month switcher for the browsing pages. The period rail disappears below
-   1050px, so without this there is no way to change month on a phone. */
+/* Month switcher for 分科練習. */
 .period-picker {
   display: flex;
   align-items: center;
@@ -267,7 +219,7 @@ a {
 .period-hint {
   margin-left: auto;
   font-size: 12px;
-  color: #788079;
+  color: var(--caption);
 }
 @media (max-width: 560px) {
   .period-picker {
@@ -296,7 +248,7 @@ a {
   letter-spacing: 0.04em;
 }
 .format-hint {
-  color: #68736a;
+  color: var(--caption);
   font-size: 13px;
   line-height: 1.7;
   margin: 6px 0 0;
@@ -312,7 +264,7 @@ a {
    "done" and "done but got some wrong" call for different follow-up. */
 .lesson-list-head {
   font-size: 12px;
-  color: #68736a;
+  color: var(--caption);
   margin: 0 0 10px;
   padding: 0 4px;
 }
@@ -320,7 +272,7 @@ a {
   position: relative;
 }
 .lesson-list button.answered span {
-  color: #6b766e;
+  color: var(--caption);
 }
 .answered-mark {
   position: absolute;
@@ -332,7 +284,7 @@ a {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 11px;
+  font-size: 12px;
   font-style: normal;
   font-weight: 700;
   color: #fff;
@@ -360,32 +312,86 @@ a {
   background: #f5ead6;
   color: #8a5f1c;
 }
-/* Four sections instead of two, so the tabs wrap on a phone rather than squeeze. */
 .segmented.four-up {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  max-width: 640px;
 }
-.segmented.four-up button {
-  flex: 1 1 auto;
-  min-width: 22%;
+.segmented.four-up small {
+  font-size: 12px;
+}
+@media (max-width: 700px) {
+  .segmented.four-up button {
+    min-height: 48px;
+    padding: 6px 2px;
+    font-size: 13px;
+  }
+  .segmented.four-up small {
+    display: block;
+  }
 }
 /* 文字・語彙 / 文法 practice: a worksheet, since the questions are short. */
 .practice-note {
   margin-left: 8px;
-  color: #8a938b;
+  color: var(--caption);
 }
 .practice-item {
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 18px;
-  margin-bottom: 14px;
   background: #fff;
+}
+.practice-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.practice-list > p,
+.practice-list > .split {
+  grid-column: 1 / -1;
+}
+.practice-item .passage-questions {
+  display: grid;
+  gap: 22px;
+}
+/* Two columns when the options are short enough to fit, one when they are not. */
+.option-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(230px, 34%)), 1fr));
+  gap: 8px;
+}
+/* A long passage stays in view beside its questions instead of scrolling away. */
+@media (min-width: 1100px) {
+  .passage-group.split,
+  .media-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 28px;
+    align-items: start;
+  }
+  .passage-group.split > .passage-side > .exam-passage {
+    margin-top: 0;
+  }
+  .passage-group.split > .passage-side {
+    position: sticky;
+    top: 150px;
+    max-height: calc(100vh - 170px);
+    overflow-y: auto;
+  }
+  .passage-group.split > .passage-head {
+    grid-column: 1 / -1;
+  }
+  .media-split > .media-questions {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
 }
 .practice-item h3 {
   font-size: 15px;
   margin: 12px 0;
 }
-.practice-item > button {
+.practice-item .option-grid > button {
   display: block;
   width: 100%;
   text-align: left;
@@ -393,19 +399,18 @@ a {
   border-radius: 8px;
   background: #fff;
   padding: 11px 14px;
-  margin-bottom: 8px;
   font: inherit;
   cursor: pointer;
 }
-.practice-item > button:disabled {
+.practice-item .option-grid > button:disabled {
   cursor: default;
 }
-.practice-item > button.correct {
+.practice-item .option-grid > button.correct {
   border-color: var(--green);
   background: #e5ebe3;
   color: var(--green);
 }
-.practice-item > button.wrong {
+.practice-item .option-grid > button.wrong {
   border-color: #c0796d;
   background: #f7e9e6;
   color: #8a3e35;
@@ -415,7 +420,7 @@ a {
   background: var(--green);
   color: #fff;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 12px;
   padding: 2px 7px;
   margin-right: 8px;
   vertical-align: middle;
@@ -423,8 +428,8 @@ a {
 .today-ring {
   border: 1px solid var(--line);
   border-radius: 50%;
-  width: 108px;
-  height: 108px;
+  width: 84px;
+  height: 84px;
   display: grid;
   place-content: center;
   text-align: center;
@@ -432,7 +437,7 @@ a {
   flex: none;
 }
 .today-ring strong {
-  font: 700 30px "Noto Serif JP";
+  font: 700 24px "Noto Serif JP";
   color: var(--green);
 }
 .today-ring span {
@@ -440,8 +445,8 @@ a {
 }
 .today-ring small {
   display: block;
-  color: #727b74;
-  font-size: 10px;
+  color: var(--caption);
+  font-size: 12px;
 }
 .daily-pace {
   margin: 0 0 24px;
@@ -470,7 +475,7 @@ a {
 }
 .daily-pace-head p {
   margin: 0;
-  color: #647068;
+  color: var(--caption);
   font-size: 12px;
 }
 .pace-indicator {
@@ -519,8 +524,8 @@ a {
 .daily-pace-grid span,
 .daily-pace-grid small {
   display: block;
-  color: #6d786f;
-  font-size: 10px;
+  color: var(--caption);
+  font-size: 12px;
 }
 .daily-pace-grid strong {
   display: block;
@@ -530,6 +535,59 @@ a {
 }
 .daily-pace.compact {
   margin-top: -6px;
+}
+/* Today opens on the question: the pace figures by category live on 進度成果. */
+.today-status {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.today-view .page-intro {
+  align-items: center;
+  margin-bottom: 14px;
+}
+.today-view .page-intro h1 {
+  margin: 4px 0;
+  font-size: 26px;
+}
+.today-view .daily-pace {
+  margin: 0;
+  padding: 10px 18px;
+}
+.today-view .daily-pace-head {
+  align-items: center;
+}
+.today-view .daily-pace-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.today-view .daily-pace-head p,
+.today-view .daily-pace-grid {
+  display: none;
+}
+.today-view .daily-pace-bar {
+  height: 6px;
+  margin: 9px 0 0;
+}
+.review-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 8px 18px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--gold);
+}
+.review-row span {
+  flex: 1;
+  color: var(--caption);
+  font-size: 13px;
+}
+.today-view .unlock-notice {
+  margin: 0 0 14px;
+  padding: 12px 18px;
 }
 .dashboard-grid {
   display: grid;
@@ -546,14 +604,14 @@ a {
   box-shadow: 0 10px 35px rgba(34, 55, 43, 0.04);
 }
 .lesson-top {
-  height: 52px;
+  height: 44px;
   border-bottom: 1px solid var(--line);
   padding: 0 23px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 11px;
-  color: #68756b;
+  font-size: 12px;
+  color: var(--caption);
 }
 .lesson-top button,
 .media-head button {
@@ -563,7 +621,7 @@ a {
   cursor: pointer;
 }.reading {
   letter-spacing: 0.18em;
-  color: #728077;
+  color: var(--caption);
 }
 .answer {
   margin-top: 20px;
@@ -576,7 +634,7 @@ a {
   font-size: 18px;
 }
 .answer small {
-  color: #737c75;
+  color: var(--caption);
 }
 .reveal {
   border: 1px solid var(--line);
@@ -588,7 +646,7 @@ a {
   display: flex;
   justify-content: space-between;
   padding: 15px 20px;
-  color: #718077;
+  color: var(--caption);
   font-size: 12px;
 }
 .lesson-card footer button {
@@ -629,28 +687,28 @@ a {
 }
 .quiz-hint {
   display: block;
-  font-size: 11px;
-  color: #8a938b;
+  font-size: 12px;
+  color: var(--caption);
   margin-top: 2px;
 }
 .study-quiz-main {
-  padding: 26px;
+  padding: 12px 26px 18px;
 }
 .study-quiz-prompt {
   text-align: center;
   border-bottom: 1px solid var(--line);
-  padding-bottom: 18px;
-  margin-bottom: 18px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
 }
 .study-quiz-prompt h2 {
-  font: 700 clamp(34px, 6vw, 60px) "Noto Serif JP";
+  font: 700 clamp(34px, 4vw, 48px) "Noto Serif JP";
   color: var(--green);
   margin: 8px 0 2px;
   overflow-wrap: anywhere;
 }
 .study-quiz-prompt p {
   margin: 6px 0 0;
-  color: #66736a;
+  color: var(--caption);
 }
 .quiz-type {
   display: inline-flex;
@@ -658,11 +716,12 @@ a {
   border-radius: 999px;
   padding: 4px 10px;
   color: var(--moss);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.12em;
 }
 .study-quiz-options {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   gap: 10px;
 }
 .study-quiz-options button {
@@ -747,7 +806,7 @@ a {
   cursor: pointer;
 }
 .task b {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--moss);
   border: 1px solid var(--line);
   padding: 8px;
@@ -757,7 +816,7 @@ a {
 }
 .task small {
   font-weight: 400;
-  color: #788078;
+  color: var(--caption);
 }
 .week-card {
   background: var(--green);
@@ -766,7 +825,7 @@ a {
   margin-top: 24px;
 }
 .week-card span {
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.15em;
   opacity: 0.7;
 }
@@ -839,7 +898,7 @@ a {
   display: flex;
   gap: 12px;
   align-items: baseline;
-  margin: -8px 0 18px;
+  margin: 18px 0 0;
   padding: 12px 15px;
   border-left: 3px solid var(--moss);
   background: #eef3ec;
@@ -918,6 +977,9 @@ a {
   text-align: center;
   color: var(--ink);
 }
+.library-top {
+  scroll-margin-top: 84px;
+}
 .library-list {
   display: grid;
   gap: 8px;
@@ -937,11 +999,11 @@ a {
 }
 .library-list h3 small {
   font: 400 12px "Noto Sans TC";
-  color: #718077;
+  color: var(--caption);
 }
 .library-list p {
   margin: 3px 0 0;
-  color: #68736a;
+  color: var(--caption);
   font-size: 13px;
 }
 .library-list > article > button {
@@ -952,10 +1014,10 @@ a {
   height: 34px;
 }
 .library-list > article > b {
-  font-size: 10px;
-  color: #68736a;
+  font-size: 12px;
+  color: var(--caption);
 }
-.library-list > article > b.hard {
+.library-list > article > b.again {
   color: var(--red);
 }
 .library-list > article > b.easy,
@@ -963,7 +1025,7 @@ a {
   color: var(--moss);
 }
 .level-pill {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--green);
   font-weight: 700;
 }
@@ -1016,7 +1078,8 @@ a {
 }
 .lesson-list small {
   display: block;
-  color: #7a847d;
+  font-size: 12px;
+  color: var(--caption);
   margin-top: 4px;
   font-weight: 400;
 }
@@ -1031,7 +1094,7 @@ a {
   padding-bottom: 20px;
 }
 .media-head span {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--moss);
   letter-spacing: 0.15em;
 }
@@ -1044,21 +1107,21 @@ a {
   white-space: nowrap;
 }
 .timer button {
+  font: 400 13px "Noto Sans TC", system-ui, sans-serif;
   display: block;
   margin-left: auto;
 }
 .reading-copy {
   font-size: 16px;
   line-height: 2;
-  max-width: 760px;
-  margin: 25px auto;
+  margin: 22px 0 0;
 }
 .news-meta {
   display: flex;
   gap: 10px;
   align-items: center;
-  color: #68756b;
-  font-size: 11px;
+  color: var(--caption);
+  font-size: 12px;
 }
 .news-meta span {
   padding: 3px 8px;
@@ -1072,26 +1135,29 @@ a {
   background: #fff;
   box-shadow: 0 8px 24px rgba(28, 65, 48, 0.06);
 }
-.news-article p:first-child {
+.news-article .article-tag {
   color: var(--red);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
 }
-.news-article p:not(:first-child) {
+.news-article p:not(.article-tag) {
   font-size: 16px;
   line-height: 2;
 }
 .source-note {
-  margin-top: 14px;
+  margin: 14px 0;
   padding: 10px 12px;
   border: 1px solid var(--line);
   background: #f7f7f3;
-  color: #667268;
-  font-size: 11px;
+  color: var(--caption);
+  font-size: 12px;
   line-height: 1.7;
 }
-.reading-copy textarea {
+.reading-notes {
+  margin-bottom: 22px;
+}
+.reading-notes textarea {
   width: 100%;
   min-height: 90px;
   border: 1px solid var(--line);
@@ -1117,7 +1183,7 @@ a {
 }
 .listening-player p {
   margin: 3px 0;
-  color: #707a72;
+  color: var(--caption);
   font-size: 12px;
 }
 .listening-player > button:not(.play-big):not(.text-button),
@@ -1126,8 +1192,15 @@ a {
   background: #fff;
   padding: 8px;
 }
-.line-buttons {
+.line-replay {
   grid-column: 1/-1;
+}
+.line-replay summary {
+  padding: 8px 0;
+  color: var(--green);
+  cursor: pointer;
+}
+.line-buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
@@ -1151,22 +1224,34 @@ a {
 .question h3 {
   font-size: 16px;
 }
-.question > button {
+.question .option-grid > button {
   display: block;
   width: 100%;
   text-align: left;
   border: 1px solid var(--line);
   background: #fff;
   padding: 11px 14px;
-  margin: 7px 0;
+  cursor: pointer;
 }
-.question > button.correct {
+.question .option-grid > button.correct {
   border-color: var(--moss);
   background: #e9f1e9;
 }
-.question > button.wrong {
+.question .option-grid > button.wrong {
   border-color: var(--red);
   background: #f8ecea;
+}
+.question .option-grid > button:disabled {
+  color: inherit;
+  cursor: default;
+}
+.redo-button {
+  margin-top: 6px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--green);
+  padding: 10px 14px;
+  cursor: pointer;
 }
 .explanation {
   color: #5d6d63;
@@ -1197,13 +1282,23 @@ a {
   cursor: not-allowed;
 }
 .media-nav-actions span {
-  color: #66736a;
+  color: var(--caption);
   font-size: 12px;
   white-space: nowrap;
 }
+.assessment-group h2 {
+  margin: 30px 0 12px;
+  font: 700 21px "Noto Serif JP";
+  color: var(--green);
+}
+.assessment-group h2 small {
+  margin-left: 12px;
+  font: 400 13px "Noto Sans TC", system-ui, sans-serif;
+  color: var(--caption);
+}
 .assessment-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   gap: 15px;
 }
 .assessment-grid article {
@@ -1212,7 +1307,7 @@ a {
   padding: 22px;
 }
 .assessment-grid span {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--moss);
   letter-spacing: 0.12em;
 }
@@ -1221,7 +1316,7 @@ a {
 }
 .assessment-grid p {
   font-size: 12px;
-  color: #717d74;
+  color: var(--caption);
 }
 /* Past papers, listed under the card that produced them. Rows, not the outlined
    green buttons the rest of the card uses — these are a log to scan, and three of
@@ -1238,7 +1333,7 @@ a {
 }
 .data-card > span {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.15em;
   color: var(--caption);
 }
@@ -1254,16 +1349,28 @@ a {
   line-height: 1.7;
   margin: 0;
 }
-/* The two analysis panels share a row on a desktop and fall back to one column
-   when there is no room for two. */
+/* Three panels: one row on a wide screen, and no blank cell when only two fit. */
 .analysis-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 13px;
+  margin-bottom: 22px;
 }
 .analysis-grid .data-card {
   margin-top: 0;
-  margin-bottom: 22px;
+}
+@media (max-width: 1180px) {
+  .analysis-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .analysis-grid .data-card:last-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 760px) {
+  .analysis-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* 長文速度 — the bar is read against the fastest run, so it answers "is this one
@@ -1280,7 +1387,7 @@ a {
   color: var(--green);
 }
 .speed-stats small {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--caption);
   letter-spacing: 0.06em;
 }
@@ -1319,10 +1426,11 @@ a {
   font-style: normal;
 }
 .speed-runs em {
-  font: 600 13px inherit;
+  font-size: 13px;
+  font-weight: 600;
 }
 .speed-runs small {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--caption);
 }
 
@@ -1343,8 +1451,23 @@ a {
   gap: 10px;
 }
 .section-bars em {
-  font: 600 12px inherit;
+  font-size: 12px;
+  font-weight: 600;
   font-style: normal;
+}
+.section-bars.type-bars li {
+  grid-template-columns: minmax(0, 1.3fr) minmax(40px, 1fr) auto;
+}
+.type-bars button {
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
 }
 .section-bars i {
   display: block;
@@ -1364,7 +1487,7 @@ a {
   color: var(--red);
 }
 .section-bars small {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--caption);
   white-space: nowrap;
 }
@@ -1374,21 +1497,23 @@ a {
   padding: 0;
   display: flex;
   align-items: flex-end;
-  gap: 6px;
-  overflow-x: auto;
+  gap: 4px;
 }
 .score-trend li {
   display: grid;
+  grid-template-rows: 1fr auto auto;
+  height: 100%;
   justify-items: center;
   gap: 3px;
-  min-width: 34px;
-  flex: 1 0 auto;
+  min-width: 0;
+  flex: 1 1 0;
 }
 .score-trend i {
   display: block;
   width: 100%;
   max-width: 26px;
   min-height: 3px;
+  align-self: end;
   background: var(--green);
 }
 .score-trend i.fail {
@@ -1399,20 +1524,31 @@ a {
   outline-offset: 1px;
 }
 .score-trend em {
-  font: 600 11px inherit;
+  font-size: 12px;
+  font-weight: 600;
   font-style: normal;
 }
 .score-trend small {
-  font-size: 9px;
+  font-size: 11px;
   color: var(--caption);
   white-space: nowrap;
 }
 /* The columns need a common ceiling or a 100 and a 30 look the same height. */
 .exam-stats .score-trend {
-  height: 96px;
+  height: 130px;
 }
 
-/* 專項強化集 */
+/* 錯題複習 */
+.drill-summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  margin-top: 0;
+}
+.drill-summary button {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: center;
+}
 .drill-summary p {
   font-size: 12px;
   color: var(--caption);
@@ -1423,7 +1559,6 @@ a {
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 14px;
-  max-width: 800px;
   padding: 12px 18px;
   margin-bottom: 16px;
   background: var(--green);
@@ -1441,13 +1576,12 @@ a {
   cursor: pointer;
 }
 .drill-card {
-  max-width: 800px;
   background: #fff;
   border: 1px solid var(--line);
   padding: 22px;
 }
 .drill-card > span {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--moss);
   letter-spacing: 0.12em;
 }
@@ -1514,14 +1648,15 @@ a {
   padding-top: 12px;
 }
 .attempt-log h4 {
-  font: 600 11px/1.4 inherit;
+  font-size: 12px;
+  font-weight: 600;
   letter-spacing: 0.08em;
   color: var(--moss);
   margin-bottom: 8px;
 }
 .attempt-empty {
-  font-size: 11px;
-  color: #98a29b;
+  font-size: 12px;
+  color: var(--caption);
 }
 .attempt-log ol {
   list-style: none;
@@ -1562,8 +1697,8 @@ a {
   font-size: 12px;
 }
 .attempt-log small {
-  font-size: 10px;
-  color: #717d74;
+  font-size: 12px;
+  color: var(--caption);
 }
 .assessment-grid button,
 .settings-grid button,
@@ -1613,7 +1748,7 @@ a {
 }
 .exam-control-title span {
   margin-top: 2px;
-  color: #68736a;
+  color: var(--caption);
   font-size: 12px;
 }
 .exam-control-clock {
@@ -1624,12 +1759,20 @@ a {
   text-align: center;
   font-weight: 700;
 }
+.exam-control-clock small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
+.exam-control-clock.over {
+  background: var(--red);
+}
 .exam-mobile-answer-strip {
   display: none;
 }
 .exam-layout {
   display: grid;
-  grid-template-columns: 260px minmax(0, 800px);
+  grid-template-columns: 296px minmax(0, 1fr);
   align-items: start;
   gap: 18px;
 }
@@ -1670,8 +1813,8 @@ a {
 }
 .answer-card-stats span {
   display: block;
-  color: #6d786f;
-  font-size: 10px;
+  color: var(--caption);
+  font-size: 12px;
 }
 .answer-card-stats strong {
   display: block;
@@ -1681,11 +1824,31 @@ a {
 }
 .answer-card-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+  max-height: calc(100vh - 290px);
+  overflow-y: auto;
+}
+.answer-card-section {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  color: var(--caption);
+  font-size: 12px;
+}
+.answer-card-grid button.on-page {
+  border-bottom: 3px solid var(--moss);
+}
+/* The bar above the exam already counts answered and unanswered. */
+.mock-exam-section .answer-card-stats {
+  display: none;
+}
+.review-layout .answer-card-grid {
+  max-height: calc(100vh - 370px);
 }
 .answer-card-grid button {
-  min-height: 34px;
+  min-height: 29px;
+  padding: 0;
+  font-size: 12px;
   border: 1px solid var(--line);
   cursor: pointer;
   font-weight: 700;
@@ -1699,7 +1862,7 @@ a {
 .answer-card-grid button.unanswered,
 .answer-card-legend i.unanswered {
   background: #fff !important;
-  color: #7a847d;
+  color: var(--caption);
   border-color: var(--line);
 }
 .answer-card-grid button.correct,
@@ -1731,7 +1894,7 @@ a {
   justify-content: flex-end;
   gap: 12px;
   margin-top: 13px;
-  color: #68736a;
+  color: var(--caption);
   font-size: 12px;
 }
 .answer-card-legend i {
@@ -1741,13 +1904,45 @@ a {
   margin-right: 4px;
   vertical-align: -1px;
 }
+.exam-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 16px;
+  scroll-margin-top: 150px;
+}
+.exam-page-head h2 {
+  margin: 0;
+  font: 700 21px "Noto Serif JP";
+  color: var(--green);
+}
+.exam-page-head span,
+.listen-through span {
+  color: var(--caption);
+  font-size: 13px;
+}
+.listen-through {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 12px;
+  padding: 8px 12px;
+  background: #f5f7f2;
+}
+.exam-group .passage-group.split {
+  padding: 6px 0 18px;
+  border-bottom: 1px solid var(--line);
+}
+.exam-group .passage-group.split fieldset:last-child {
+  border-bottom: 0;
+}
 .exam-sheet {
   min-width: 0;
-  max-width: 800px;
   background: #fff;
   border: 1px solid var(--line);
-  padding: 28px;
-  overflow-x: hidden;
+  padding: 24px 28px;
 }
 .exam-sheet fieldset {
   min-width: 0;
@@ -1755,11 +1950,6 @@ a {
   border-bottom: 1px solid var(--line);
   padding: 18px 0;
   scroll-margin-top: 132px;
-}
-.exam-sheet label {
-  display: block;
-  margin: 9px;
-  min-width: 0;
 }
 .primary,
 .assessment-grid button:hover {
@@ -1771,7 +1961,7 @@ a {
 }
 .metric-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 13px;
   margin-bottom: 22px;
 }
@@ -1783,8 +1973,8 @@ a {
 .metric-grid span,
 .metric-grid small {
   display: block;
-  color: #717d74;
-  font-size: 11px;
+  color: var(--caption);
+  font-size: 12px;
 }
 .metric-grid strong {
   font: 700 34px "Noto Serif JP";
@@ -1815,6 +2005,9 @@ a {
 }
 .settings-grid article {
   padding: 24px;
+}
+.settings-grid article:last-child {
+  grid-column: 1 / -1;
 }
 .settings-grid h3 {
   font: 700 20px "Noto Serif JP";
@@ -1865,8 +2058,8 @@ a {
 .schedule-target-grid small {
   display: block;
   margin-top: 5px;
-  color: #6d786f;
-  font-size: 11px;
+  color: var(--caption);
+  font-size: 12px;
   line-height: 1.5;
 }
 .toggle-row {
@@ -1919,7 +2112,7 @@ a {
 .empty {
   padding: 70px;
   text-align: center;
-  color: #6e7a72;
+  color: var(--caption);
   border: 1px dashed var(--line);
 }
 .loading-screen {
@@ -1949,7 +2142,7 @@ a {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
   margin-right: 14px;
 }
@@ -1994,14 +2187,14 @@ a {
 }
 .drive-card small {
   display: block;
-  color: #748078;
+  color: var(--caption);
 }
 .drive-actions {
   margin-top: 15px;
 }
 .privacy-note {
   font-size: 12px;
-  color: #6f7c73;
+  color: var(--caption);
   line-height: 1.7;
 }
 .form-error {
@@ -2018,12 +2211,6 @@ a {
   .topbar nav button {
     padding: 0 9px;
   }
-  .period-rail {
-    display: none;
-  }
-  .app-body {
-    display: block;
-  }
   .dashboard-grid {
     grid-template-columns: 1fr;
   }
@@ -2037,12 +2224,6 @@ a {
   }
   .week-card {
     margin: 0;
-  }
-  .assessment-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .metric-grid {
-    grid-template-columns: repeat(2, 1fr);
   }
 }
 @media (max-width: 700px) {
@@ -2060,6 +2241,12 @@ a {
   .hamburger {
     display: block;
     margin-left: auto;
+  }
+  /* Over everything but the top bar, so any tap outside the menu closes it. */
+  .drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 29;
   }
   .drawer {
     display: flex;
@@ -2106,7 +2293,7 @@ a {
     display: none;
   }
   .today-view .eyebrow {
-    font-size: 10px;
+    font-size: 12px;
   }
   .page-intro h1,
   .page-title h1 {
@@ -2128,29 +2315,30 @@ a {
   .today-ring small {
     margin-left: 7px;
   }
-  .today-view .daily-pace {
+  .today-status {
+    gap: 10px;
     margin-bottom: 10px;
+  }
+  .today-view .daily-pace {
     padding: 10px 12px;
   }
   .today-view .daily-pace-head {
-    align-items: center;
     gap: 10px;
   }
   .today-view .daily-pace-head h2 {
-    margin: 0;
     font-size: 16px;
-  }
-  .today-view .daily-pace-head p,
-  .today-view .daily-pace-grid {
-    display: none;
-  }
-  .today-view .daily-pace-bar {
-    height: 6px;
-    margin: 9px 0 0;
   }
   .today-view .pace-indicator {
     padding: 5px 9px;
-    font-size: 11px;
+  }
+  .review-row {
+    padding: 6px 12px;
+  }
+  .review-row strong {
+    flex: 1;
+  }
+  .review-row span {
+    display: none;
   }
   .dashboard-grid {
     gap: 10px;
@@ -2160,7 +2348,7 @@ a {
     padding: 0 12px;
   }
   .lesson-top button {
-    font-size: 11px;
+    font-size: 12px;
   }  .reading {
     margin: 8px 0;
     font-size: 13px;
@@ -2247,14 +2435,10 @@ a {
   }
 }
 @media (max-width: 700px) and (max-height: 780px) {
-  .today-view .daily-pace-grid,
-  .today-ring,
-  .today-side {
+  .today-ring {
     display: none;
   }
-  .today-view .daily-pace {
-    padding: 9px 11px;
-  }}
+}
 @media (max-width: 700px) {
   .toolbar {
     display: grid;
@@ -2271,16 +2455,23 @@ a {
   .library-pagination div {
     justify-content: space-between;
   }
+  .library-pagination div {
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
   .library-pagination button {
-    flex: 1 1 74px;
-    padding: 9px 6px;
+    flex: 1 1 0;
+    min-height: 44px;
+    padding: 0;
+    font-size: 12px;
+    white-space: nowrap;
   }
   .library-list article {
-    grid-template-columns: 36px 1fr 35px;
+    grid-template-columns: 30px 1fr 44px;
     padding: 12px 10px;
   }
   .library-list > article > b {
-    display: none;
+    grid-column: 2;
   }
   .media-layout {
     display: block;
@@ -2317,7 +2508,6 @@ a {
   .listening-player > button:nth-child(3) {
     display: none;
   }
-  .assessment-grid,
   .settings-grid {
     grid-template-columns: 1fr;
   }
@@ -2339,7 +2529,7 @@ a {
     width: 100%;
   }
   .metric-grid {
-    grid-template-columns: 1fr 1fr;
+    gap: 8px;
   }
   .metric-grid article {
     padding: 14px;
@@ -2367,8 +2557,8 @@ a {
   .bottom-nav button {
     border: 0;
     background: #fff;
-    color: #728078;
-    font-size: 9px;
+    color: var(--caption);
+    font-size: 11px;
   }
   .bottom-nav b {
     display: block;
@@ -2403,26 +2593,27 @@ a {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-size: 10px;
+    font-size: 12px;
   }
   .exam-control-bar button {
     width: auto;
     min-width: 48px;
-    height: 24px;
+    height: 36px;
     margin: 0;
-    padding: 0 6px;
-    font-size: 11px;
+    padding: 0 8px;
+    font-size: 12px;
     line-height: 1;
   }
   .exam-control-clock {
     min-width: 48px;
-    height: 24px;
+    height: 36px;
     display: flex;
+    gap: 4px;
     align-items: center;
     justify-content: center;
     padding: 0 6px;
     margin: 0;
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1;
   }
   .exam-mobile-answer-strip {
@@ -2444,12 +2635,27 @@ a {
     background: transparent;
     overflow: hidden;
   }
-  .exam-layout {
-    grid-template-columns: 1fr;
+  .exam-layout,
+  .exam-review {
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
+  }
+  .review-layout > .exam-answer-card {
+    top: 60px;
+    z-index: 5;
     min-width: 0;
-    max-width: 100%;
-    overflow-x: hidden;
+    padding: 6px;
+  }
+  .topbar-collapsed .review-layout > .exam-answer-card {
+    top: 0;
+  }
+  .exam-group,
+  .review-item,
+  .review-item article {
+    scroll-margin-top: 170px;
+  }
+  .type-bars button {
+    min-height: 44px;
   }
   .mock-exam-section .exam-layout > .exam-answer-card {
     display: none;
@@ -2471,14 +2677,14 @@ a {
     -webkit-overflow-scrolling: touch;
   }
   .answer-card-grid button {
-    flex: 0 0 27px;
-    min-height: 22px;
-    height: 22px;
-    font-size: 10px;
+    flex: 0 0 36px;
+    min-height: 34px;
+    height: 34px;
+    font-size: 12px;
     line-height: 1;
   }
   .mock-exam-section .exam-sheet fieldset {
-    scroll-margin-top: 120px;
+    scroll-margin-top: 170px;
   }
   .mock-exam-section .page-title {
     margin-bottom: 8px;
@@ -2495,14 +2701,42 @@ a {
   .exam-sheet legend,
   .exam-instruction,
   .exam-passage,
-  .exam-sheet fieldset > label {
+  .exam-sheet .option-grid > label {
     max-width: 100%;
     overflow-wrap: anywhere;
     word-break: break-word;
   }
-  .exam-passage {
-    max-height: 42vh;
-    overflow: auto;
+  .answer-card-section {
+    flex: none;
+    align-self: center;
+    margin: 0 2px 0 8px;
+  }
+  .lesson-list-head {
+    flex: 0 0 104px;
+  }
+  .exam-page-head {
+    scroll-margin-top: 170px;
+  }
+  .lesson-top button,
+  .example-audio,
+  .text-button,
+  .line-buttons button,
+  .library-example summary,
+  .timer button {
+    min-height: 44px;
+    padding: 8px 12px;
+  }
+  .library-example summary {
+    padding: 12px 0;
+  }
+  .period-step button,
+  .library-list > article > button {
+    width: 44px;
+    height: 44px;
+  }
+  .toolbar label input {
+    width: 22px;
+    height: 22px;
   }
   .empty {
     padding: 40px 12px;
@@ -2510,7 +2744,6 @@ a {
 }
 @media print {
   .topbar,
-  .period-rail,
   .bottom-nav,
   .report-card button,
   .page-title p {
@@ -2561,7 +2794,7 @@ body {
 .library-usage {
   display: block;
   margin-top: 5px;
-  color: #718077;
+  color: var(--caption);
   line-height: 1.55;
 }
 .library-list article {
@@ -2582,7 +2815,7 @@ body {
   background: #fff;
   color: var(--green);
   padding: 7px 11px;
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
 }
 .library-example {
@@ -2592,7 +2825,7 @@ body {
 }
 .library-example summary {
   color: var(--green);
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
 }
 .library-example p {
@@ -2625,7 +2858,6 @@ body {
   color: var(--green);
 }
 .exam-notice {
-  max-width: 800px;
   background: #fff;
   border: 2px solid var(--green);
   padding: 15px 20px;
@@ -2648,10 +2880,10 @@ body {
   background: var(--green);
   color: #fff;
   padding: 3px 8px;
-  font-size: 10px;
+  font-size: 12px;
 }
 .question-meta b {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--moss);
 }
 .exam-instruction {
@@ -2667,7 +2899,7 @@ body {
   line-height: 1.9;
   overflow-wrap: anywhere;
 }
-.exam-sheet fieldset > label {
+.exam-sheet .option-grid > label {
   display: grid;
   grid-template-columns: 20px 25px 1fr;
   gap: 7px;
@@ -2676,14 +2908,14 @@ body {
   overflow-wrap: anywhere;
   word-break: break-word;
 }
-.exam-sheet fieldset > label span {
+.exam-sheet .option-grid > label span {
   display: inline-grid;
   place-content: center;
   width: 20px;
   height: 20px;
   border: 1px solid var(--line);
   border-radius: 50%;
-  font-size: 10px;
+  font-size: 12px;
 }
 .exam-actions {
   display: flex;
@@ -2699,29 +2931,39 @@ body {
 }
 .answer-count {
   font-size: 12px;
-  color: #68736a;
+  color: var(--caption);
 }
 .review-summary {
   display: flex;
   justify-content: space-between;
-  max-width: 800px;
   background: var(--green);
   color: #fff;
   padding: 18px 22px;
   margin-bottom: 18px;
 }
 .exam-review {
-  max-width: 800px;
   display: grid;
   gap: 16px;
+}
+.exam-group {
+  scroll-margin-top: 150px;
+}
+.review-item,
+.review-item article {
+  scroll-margin-top: 90px;
+}
+.review-item article + article {
+  margin-top: 22px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
 }
 .review-item {
   background: #fff;
   border: 1px solid var(--line);
   padding: 22px;
 }
-.review-item > span {
-  font-size: 10px;
+.review-item article > span {
+  font-size: 12px;
   color: var(--moss);
 }
 .review-item h3 {
@@ -2729,6 +2971,7 @@ body {
 }
 .review-item ol {
   padding-left: 28px;
+  column-gap: 36px;
 }
 .review-item li {
   padding: 7px;
@@ -2781,7 +3024,7 @@ body {
   .news-article {
     padding: 15px 14px;
   }
-  .news-article p:not(:first-child) {
+  .news-article p:not(.article-tag) {
     font-size: 15px;
     line-height: 1.9;
   }
@@ -2825,6 +3068,7 @@ body {
 }
 @media (max-width: 700px) {
   .account-chip {
+    min-height: 40px;
     margin-left: auto;
     margin-right: 4px;
     padding: 6px 9px;
@@ -2880,4 +3124,15 @@ label.report-period {
   .report-period select {
     width: 100%;
   }
+}
+
+/* The page font is a Chinese one, which draws 直・海・骨 and others the Chinese way. */
+[lang="ja"] {
+  font-family: "Noto Sans JP", "Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Meiryo", sans-serif;
+}
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
 }

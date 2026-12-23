@@ -1,6 +1,6 @@
 const DB_NAME = "nihongo-stairs";
-// 3 adds drillResults, which records the 專項強化集 questions the learner has
-// cleared. openDatabase creates any store missing from STORES, but only inside
+// 3 adds drillResults, which records the 錯題複習 questions the learner has
+// answered. openDatabase creates any store missing from STORES, but only inside
 // onupgradeneeded, so a new store needs the version to move.
 const DB_VERSION = 3;
 export const STORES = [

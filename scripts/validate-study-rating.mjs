@@ -7,8 +7,10 @@
 // single lucky answer cannot open new lessons.
 import assert from "node:assert/strict";
 import {
+  dueReviews,
   MASTERY_STREAK,
   isMasteredRating,
+  isMissed,
   markAlreadyKnown,
   nextProgressFromAnswer,
   roundCards,
@@ -129,8 +131,31 @@ check("the ratings produced are ones the rest of the app understands", () => {
   }
 });
 
+check("learned cards come back: missed ones next day, the rest after a week", () => {
+  const now = Date.parse("2026-12-20T00:00:00Z");
+  const seen = (day, rest) => ({ rating: "good", lastQuizCorrect: true, lastQuizAt: `2026-12-${day}T00:00:00Z`, ...rest });
+  const progress = {
+    recent: seen("15"),
+    old: seen("10"),
+    older: seen("05"),
+    missed: seen("18", { lastQuizCorrect: false }),
+    known: seen("01", { rating: "easy" }),
+    learning: seen("01", { rating: "hard" }),
+  };
+  const items = [...Object.keys(progress), "unseen"].map((id) => ({ id }));
+  assert.deepEqual(dueReviews(items, progress, now).map((item) => item.id), ["missed", "older"]);
+});
+
+check("a miss is told apart from a card answered right once", () => {
+  assert.ok(isMissed({ ...nextProgressFromAnswer({}, false), lastQuizCorrect: false }));
+  assert.ok(!isMissed({ ...nextProgressFromAnswer({}, true), lastQuizCorrect: true }));
+  assert.ok(isMissed({ rating: "good", streak: 2, lastQuizCorrect: false }), "missed in review");
+  assert.ok(isMissed({ rating: "hard" }), "a reading item with a wrong answer");
+  assert.ok(!isMissed({ rating: "good" }) && !isMissed(undefined));
+});
+
 if (failures.length) {
   console.error(JSON.stringify({ ok: false, failures }, null, 2));
   process.exit(1);
 }
-console.log(JSON.stringify({ ok: true, cases: 10 }, null, 2));
+console.log(JSON.stringify({ ok: true, cases: 12 }, null, 2));

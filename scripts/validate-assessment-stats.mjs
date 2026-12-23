@@ -7,9 +7,12 @@
 import assert from "node:assert/strict";
 import {
   assessmentStats,
+  isPassed,
   mockTrend,
+  passEstimate,
   scoreTrend,
   sectionAccuracy,
+  typeAccuracy,
 } from "../src/assessmentStats.js";
 
 const failures = [];
@@ -178,6 +181,38 @@ check("nothing submitted yet is an empty report, not a crash", () => {
   assert.equal(stats.overall, 0);
   assert.equal(stats.weakest, null);
   assert.deepEqual(assessmentStats().sections, []);
+});
+
+// 24 questions: 0–11 言語知識, 12–17 読解, 18–23 聴解.
+const full = { ...paper("full-n3-1", "full", "115-12"), questions: questions("f").map((q) => ({ ...q, type: q.section })) };
+
+check("a full paper fails on one part under 19 however good the total is", () => {
+  const sitting = submit(full.id, 79, "2026-12-01T10:00:00Z", { wrong: [18, 19, 20, 21], blank: [22] });
+  const estimate = passEstimate(full, sitting.answers);
+  assert.deepEqual(estimate.parts.map((part) => part.score), [60, 60, 10], "a blank earns nothing");
+  assert.ok(estimate.total > estimate.passTotal);
+  assert.equal(isPassed(full, sitting), false);
+  assert.equal(isPassed(full, submit(full.id, 83, "2026-12-01T10:00:00Z", { wrong: [18, 19, 20, 21].slice(0, 3) })), true);
+});
+
+check("shorter papers keep the plain mark", () => {
+  assert.equal(passEstimate(exams[1], {}), null);
+  assert.equal(isPassed(exams[1], { score: 60 }), true);
+  assert.equal(isPassed(exams[1], { score: 59 }), false);
+});
+
+check("大問 accuracy joins papers and practice, weakest first", () => {
+  const practice = Array.from({ length: 5 }, (_, i) => ({ level: "N3", question: { id: `p${i}`, section: "読解", type: "情報検索", answer: 0 } }));
+  const rows = typeAccuracy({
+    assessments: [full],
+    results: [submit(full.id, 100, "2026-12-01T10:00:00Z")],
+    practice,
+    practiceAnswers: { p0: 1, p1: 0, p2: 0, p3: 0, p4: 0 },
+    drills: [{ id: "p1", correct: false }],
+  });
+  assert.equal(rows[0].key, "N3 情報検索");
+  assert.equal(rows[0].percent, 60, "a miss still under review counts as wrong");
+  assert.equal(rows.length, 5);
 });
 
 if (failures.length) {

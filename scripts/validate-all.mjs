@@ -24,6 +24,7 @@ const scripts = [
   "validate-weak-questions.mjs",
   "validate-assessment-stats.mjs",
   "validate-speech.mjs",
+  "validate-exam-pages.mjs",
 ];
 
 const here = import.meta.dirname;

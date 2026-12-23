@@ -39,6 +39,15 @@ export function markAlreadyKnown() {
   return { streak: MASTERY_STREAK, rating: "easy" };
 }
 
+/**
+ * Got wrong last time. "hard" alone does not say so: on a card it means answered right
+ * once, and those carry a streak; on a 閱讀 or 聽力 item it means some answers were wrong.
+ */
+export const isMissed = (record) =>
+  record?.lastQuizCorrect === false ||
+  record?.rating === "again" ||
+  (record?.rating === "hard" && !record.streak);
+
 export const isMasteredRating = (rating) => rating === "good" || rating === "easy";
 
 /**
@@ -50,4 +59,27 @@ export const isMasteredRating = (rating) => rating === "good" || rating === "eas
  */
 export function roundCards(batch = [], progress = {}) {
   return batch.filter((item) => !isMasteredRating(progress[item.id]?.rating));
+}
+
+const REVIEWS_PER_ROUND = 2;
+const DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * Learned cards to slip into a round, so a word is met again after it was learned.
+ *
+ * Nothing mastered came back until the week's new material ran out. Missed ones come
+ * first, a day later; the rest once they have gone unseen for a week, longest first.
+ * "easy" is the learner's own 很熟，別再問我, so those stay out.
+ */
+export function dueReviews(items = [], progress = {}, now = Date.now()) {
+  return items
+    .map((item) => {
+      const record = progress[item.id];
+      return { item, missed: record?.lastQuizCorrect === false, at: Date.parse(record?.lastQuizAt || record?.updatedAt) || 0 };
+    })
+    .filter(({ item, missed, at }) =>
+      progress[item.id]?.rating === "good" && now - at >= (missed ? 1 : 7) * DAY)
+    .sort((a, b) => b.missed - a.missed || a.at - b.at)
+    .slice(0, REVIEWS_PER_ROUND)
+    .map(({ item }) => item);
 }
