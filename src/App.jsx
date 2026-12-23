@@ -1646,8 +1646,13 @@ function PracticePanel({ items, answers, onAnswer, settings }) {
         <PassageGroup
           key={group.rows[0].question.id}
           passage={group.passage}
-          // ★ and 【１】 blanks cannot be read aloud.
-          audio={/[★【]/.test(group.passage) ? "" : group.passage.replace(/[＿（）　]/g, "")}
+          // ★ and 【１】 blanks cannot be read aloud, and a 漢字読み sentence says its own answer.
+          audio={
+            /[★【]/.test(group.passage) ||
+            group.rows.some(({ question: { id, type } }) => type === "漢字読み" && answers[id] === undefined)
+              ? ""
+              : group.passage.replace(/[＿（）　]/g, "")
+          }
           settings={settings}
           className="practice-item"
           head={

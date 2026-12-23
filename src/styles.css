@@ -343,13 +343,8 @@ a {
 }
 .practice-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
-  align-items: start;
-}
-.practice-list > p,
-.practice-list > .split {
-  grid-column: 1 / -1;
 }
 .practice-item .passage-questions {
   display: grid;
