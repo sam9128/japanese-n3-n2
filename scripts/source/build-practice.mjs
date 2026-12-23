@@ -16,6 +16,9 @@ import {
   usableForGrammarCloze,
   usableForReading,
 } from "./build-items.mjs";
+import { flatten, placeAnswer } from "./build-full-mocks.mjs";
+import { FULL_PAPER } from "./jlpt-formats.mjs";
+import { n2Practice } from "./practice-n2.mjs";
 
 // Per month. Weighted like the paper's own 文字・語彙 mix (漢字読み and 表記 lighter,
 // 文脈規定 heaviest) and enough of each to be worth opening.
@@ -45,6 +48,14 @@ function spread(pool, count, random) {
   );
 }
 
+// The hand-written questions of one month, in the paper's own order.
+function authoredFor(period) {
+  const source = n2Practice[period] || {};
+  return FULL_PAPER.N2.filter((part) => source[part.key]).flatMap((part) =>
+    flatten(part.key, source[part.key]).map((item) => ({ part, item })),
+  );
+}
+
 /**
  * Practice items for every period.
  *
@@ -54,6 +65,7 @@ function spread(pool, count, random) {
 export function buildPractice(periods, vocabulary, grammar, functionOf) {
   const random = seeded(20260807);
   const items = [];
+  let authored = 0;
   periods.forEach((period, periodIndex) => {
     const upto = (list) =>
       list.filter((x) => periods.indexOf(x.unlockPeriod) <= periodIndex);
@@ -62,6 +74,8 @@ export function buildPractice(periods, vocabulary, grammar, functionOf) {
     const clozePool = vocab.filter(hasOwnExample);
     const grammarPool = upto(grammar).filter(usableForGrammarCloze);
     let n = 0;
+    // Hand-written items must not shift the draw of the months after them.
+    const seed = () => items.length - authored + n;
     const add = (question, level) => {
       n += 1;
       items.push({
@@ -77,20 +91,37 @@ export function buildPractice(periods, vocabulary, grammar, functionOf) {
     for (const [key, count] of Object.entries(PER_MONTH)) {
       if (key === "grammar") {
         for (const card of spread(grammarPool, count, random)) {
-          add(grammarClozeItem(card, grammarPool, items.length + n, functionOf), card.level);
+          add(grammarClozeItem(card, grammarPool, seed(), functionOf), card.level);
         }
       } else {
         const pool = key === "vocab-cloze" ? clozePool : readingPool;
         for (const card of spread(pool, count, random)) {
-          add(ITEM_BUILDERS[key](card, pool, items.length + n), card.level);
+          add(ITEM_BUILDERS[key](card, pool, seed()), card.level);
         }
       }
+    }
+    // Last, so the generated items above keep the ids saved answers point to.
+    for (const { part, item } of authoredFor(period)) {
+      add(
+        {
+          section: part.section,
+          type: part.type,
+          instruction: part.instruction,
+          ...(item.passage ? { passage: item.passage } : {}),
+          prompt: item.prompt,
+          // Months are the same length; without the offset their answer keys repeat.
+          ...placeAnswer(item, authored + periodIndex),
+          explanationZh: item.zh,
+          logic: "authored",
+        },
+        "N2",
+      );
+      authored += 1;
     }
   });
   return items;
 }
 
-export const PRACTICE_PER_MONTH = Object.values(PER_MONTH).reduce(
-  (n, x) => n + x,
-  0,
-);
+const GENERATED_PER_MONTH = Object.values(PER_MONTH).reduce((n, x) => n + x, 0);
+export const practiceCountFor = (period) =>
+  GENERATED_PER_MONTH + authoredFor(period).length;

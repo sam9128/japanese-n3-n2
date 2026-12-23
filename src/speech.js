@@ -3,15 +3,32 @@ export function getJapaneseVoices() {
   return window.speechSynthesis.getVoices().filter((voice) => voice.lang.toLowerCase().startsWith("ja"));
 }
 
+// One browser voice reads every part, so 男／女 are told apart by pitch, and the
+// labels themselves are not read out — on the real recording nobody says「男」.
+const SPEAKER_PITCH = { 男: 0.75, 女: 1.25, 男2: 0.55, 女2: 1.5 };
+
+export function speechSegments(text) {
+  return String(text || "")
+    .split(/\n|(?=[男女]2?：)/)
+    .map((part) => {
+      const [, speaker, line] = part.trim().match(/^(?:([男女]2?)：)?([\s\S]*)$/);
+      return { text: line.trim(), pitch: SPEAKER_PITCH[speaker] || 1 };
+    })
+    .filter((segment) => segment.text);
+}
+
 export function speakJapanese(text, { rate = 0.85, voiceURI = "" } = {}) {
   if (!("speechSynthesis" in window)) return false;
   window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "ja-JP";
-  utterance.rate = rate;
   const voice = getJapaneseVoices().find((item) => item.voiceURI === voiceURI) || getJapaneseVoices()[0];
-  if (voice) utterance.voice = voice;
-  window.speechSynthesis.speak(utterance);
+  for (const segment of speechSegments(text)) {
+    const utterance = new SpeechSynthesisUtterance(segment.text);
+    utterance.lang = "ja-JP";
+    utterance.rate = rate;
+    utterance.pitch = segment.pitch;
+    if (voice) utterance.voice = voice;
+    window.speechSynthesis.speak(utterance);
+  }
   return true;
 }
 

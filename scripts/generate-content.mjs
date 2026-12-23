@@ -5,7 +5,10 @@ import { grammarExamples } from "./source/grammar-examples.mjs";
 import { buildReading, buildListening } from "./source/build-media.mjs";
 import { readingFormatFor, listeningFormatFor, READING_TOTAL, LISTENING_TOTAL } from "./source/jlpt-formats.mjs";
 import { ITEM_BUILDERS, grammarClozeItem, hasOwnExample, patternCore, usableForGrammarCloze, usableForReading } from "./source/build-items.mjs";
-import { buildPractice, PRACTICE_PER_MONTH } from "./source/build-practice.mjs";
+import { buildPractice } from "./source/build-practice.mjs";
+import { buildFullMock } from "./source/build-full-mocks.mjs";
+import { n3 as n3Full } from "./source/full-mocks/n3.mjs";
+import { n2 as n2Full } from "./source/full-mocks/n2.mjs";
 import { hasChineseMarker } from "./source/chinese-marker.mjs";
 import { loadVocabAuthority } from "./source/vocab-authority.mjs";
 
@@ -2574,7 +2577,8 @@ function takeUnused(items, used, seed, key = (item)=>item.id, label = "題庫") 
 // real exam never does, and the 文法 item asked what a pattern "means" and offered
 // abstract function labels — a question about grammar rather than a use of it.
 //
-// The four types below are the ones this content can support honestly. Three
+// The four types below are the ones this content can support honestly (the
+// hand-written 全題型模考 in source/full-mocks/ cover the rest). Three
 // more real 大問 are deliberately absent because building them from what we have
 // would mean inventing data: 言い換え類義 needs vetted synonyms, 用法 needs
 // sentences that use a word *incorrectly*, and 文の組み立て needs sentences split
@@ -2845,6 +2849,15 @@ function auditGeneratedQuestions() {
 }
 
 const questionAudit=auditGeneratedQuestions();
+// Added after the audit above, whose rules are for questions generated from cards.
+// These are hand-written and have their own check, validate-full-mocks.mjs.
+//
+// Both open in 115-12, ahead of the other N2 mocks: they exist to show what the
+// real paper asks, and that is needed before the N2 half of the year, not after it.
+assessments.push(
+  buildFullMock({id:"full-n3-1",title:"N3 全題型模考 1",level:"N3",period:"115-12",minutes:140},n3Full),
+  buildFullMock({id:"full-n2-1",title:"N2 全題型模考 1",level:"N2",period:"115-12",minutes:155},n2Full),
+);
 
 // Ids whose word changed when the list was rebuilt from JMdict. A rating recorded
 // against the old word says nothing about the new one, so the app drops them once,
@@ -2885,7 +2898,7 @@ const contentHash = createHash("sha256")
   .update(packPayloads.map((payload) => JSON.stringify(payload)).join("\n"))
   .digest("hex")
   .slice(0, 16);
-const index = { generatedAt:new Date().toISOString(), contentVersion:"2026-08-jmdict-rebuild", contentHash, reissuedIds, periods, counts:{vocabulary:vocabulary.length,grammar:grammar.length,reading:reading.length,listening:listening.length,practice:practice.length,monthlyChecks:12,n3Mocks:5,n2Mocks:2}, unlockSchedule:periods.map((period,i)=>({period,vocabulary:vocabCumulative[i],grammar:grammarCumulative[i]})), sources:[{name:"Language-Learning-decks",url:"https://github.com/vbvss199/Language-Learning-decks",license:"MIT / CC BY-SA 4.0 frequency data"},{name:"EDRDG/JMdict",url:"https://www.edrdg.org/",license:"EDRDG licence"},{name:"時雨之町",url:"https://www.sigure.tw/",use:"classification and grammar cross-check only; no copied explanations, examples, articles, or quizzes"},{name:"JLPT sample questions",url:"https://www.jlpt.jp/e/samples/sampleindex.html",use:"link only"}] };
+const index = { generatedAt:new Date().toISOString(), contentVersion:"2026-08-jmdict-rebuild", contentHash, reissuedIds, periods, counts:{vocabulary:vocabulary.length,grammar:grammar.length,reading:reading.length,listening:listening.length,practice:practice.length,monthlyChecks:12,n3Mocks:5,n2Mocks:2,fullMocks:2}, unlockSchedule:periods.map((period,i)=>({period,vocabulary:vocabCumulative[i],grammar:grammarCumulative[i]})), sources:[{name:"Language-Learning-decks",url:"https://github.com/vbvss199/Language-Learning-decks",license:"MIT / CC BY-SA 4.0 frequency data"},{name:"EDRDG/JMdict",url:"https://www.edrdg.org/",license:"EDRDG licence"},{name:"時雨之町",url:"https://www.sigure.tw/",use:"classification and grammar cross-check only; no copied explanations, examples, articles, or quizzes"},{name:"JLPT sample questions",url:"https://www.jlpt.jp/e/samples/sampleindex.html",use:"link only"}] };
 if (!dryRun) {
   fs.mkdirSync(outRoot,{recursive:true});
   // Written from the same payloads the hash was taken over, so the two can never

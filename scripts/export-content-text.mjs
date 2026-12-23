@@ -59,6 +59,7 @@ add(
   `月檢核：${index.counts.monthlyChecks} 回`,
   `N3 模考：${index.counts.n3Mocks} 回`,
   `N2 模考：${index.counts.n2Mocks} 回`,
+  `全題型模考：${index.counts.fullMocks} 回`,
   "",
   "說明：N3／N2 詞彙依難度及公開資料整理，不是 JLPT 官方固定字表。",
   "考試題目、中文解釋、閱讀文章與聽力稿皆為本計畫自編。",

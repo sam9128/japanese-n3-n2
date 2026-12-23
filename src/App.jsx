@@ -1642,13 +1642,19 @@ function PracticePanel({ items, answers, onAnswer, settings }) {
               <b>{item.type}</b>
             </div>
             <p className="exam-instruction">{item.instruction}</p>
-            <p className="exam-passage" lang="ja">
-              {item.passage}
-              <ExampleAudio
-                text={item.passage.replace(/[＿（）　]/g, "")}
-                settings={settings}
-              />
-            </p>
+            {/* 用法 has no passage; 文章の文法 shares one between its questions. */}
+            {item.passage && item.passage !== items[index - 1]?.passage && (
+              <p className="exam-passage" lang="ja">
+                {item.passage}
+                {/* ★ and 【１】 blanks cannot be read aloud. */}
+                {!/[★【]/.test(item.passage) && (
+                  <ExampleAudio
+                    text={item.passage.replace(/[＿（）　]/g, "")}
+                    settings={settings}
+                  />
+                )}
+              </p>
+            )}
             <h3>
               {index + 1}. {item.prompt}
             </h3>
@@ -2284,6 +2290,22 @@ function examClock(seconds) {
   return `${Math.floor(total / 60)} 分 ${total % 60} 秒`;
 }
 
+// 概要理解・発話表現・即時応答 print neither question nor options in the real test
+// booklet; showing them would turn a listening question into a reading one.
+const HEARD_ONLY = "質問と選択肢は印刷されていません。音声を聞いて、番号を選んでください。";
+
+function ListeningScript({ text }) {
+  if (!text) return null;
+  return (
+    <details>
+      <summary>聽力原文</summary>
+      <p className="exam-passage" lang="ja">
+        {text}
+      </p>
+    </details>
+  );
+}
+
 function MockView({
   data,
   activePeriod,
@@ -2550,7 +2572,11 @@ function MockView({
             <span>
               {row.section} · {row.examTitle}
             </span>
-            <h3>{row.question.prompt}</h3>
+            <h3>
+              {row.question.heard && choice === undefined
+                ? HEARD_ONLY
+                : row.question.prompt}
+            </h3>
             {row.question.passage && (
               <p className="exam-passage" lang="ja">
                 {row.question.passage}
@@ -2580,7 +2606,9 @@ function MockView({
                     }
                     onClick={() => answerDrill(row, optionIndex)}
                   >
-                    {option}
+                    {row.question.heard && choice === undefined
+                      ? optionIndex + 1
+                      : option}
                   </button>
                 </li>
               ))}
@@ -2592,6 +2620,7 @@ function MockView({
                     ? "答對了，已從強化集移除"
                     : `再答錯一次也沒關係，這題會留在強化集。上次你選的是第 ${row.picked + 1} 個`}
                 </strong>
+                <ListeningScript text={row.question.audioText} />
                 <p>中文解析：{row.question.explanationZh}</p>
                 <button
                   className="primary"
@@ -2655,7 +2684,7 @@ function MockView({
               className="review-item"
             >
               <span>
-                {question.section} · 問題 {index + 1}
+                {question.section} · {question.type} · 問題 {index + 1}
               </span>
               <h3>{question.prompt}</h3>
               {question.passage && (
@@ -2686,6 +2715,7 @@ function MockView({
                   </li>
                 ))}
               </ol>
+              <ListeningScript text={question.audioText} />
               <p className="answer-explanation">
                 中文解析：{question.explanationZh}
               </p>
@@ -2818,7 +2848,7 @@ function MockView({
                 />
               )}
               <legend>
-                {index + 1}. {question.prompt}
+                {index + 1}. {question.heard ? HEARD_ONLY : question.prompt}
               </legend>
               {question.options.map((option, optionIndex) => (
                 <label key={`${option}-${optionIndex}`}>
@@ -2829,7 +2859,7 @@ function MockView({
                     onChange={() => answerQuestion(index, optionIndex)}
                   />
                   <span>{optionIndex + 1}</span>
-                  {option}
+                  {!question.heard && option}
                 </label>
               ))}
             </fieldset>
@@ -2899,7 +2929,7 @@ function MockView({
           return (
             <article key={x.id}>
               <span>
-                {x.level} · {x.kind === "monthly" ? "月檢核" : "完整模考"}
+                {x.level} · {{ monthly: "月檢核", full: "全題型模考" }[x.kind] || "完整模考"}
               </span>
               <h3>{x.title}</h3>
               <p>
@@ -3038,7 +3068,7 @@ function AssessmentStatsCard({ assessments, results }) {
           <li key={paper.id} className={paper.kind === "mock" ? "is-mock" : ""}>
             <i style={{ height: `${Math.max(4, paper.score)}%` }} className={paper.passed ? "pass" : "fail"} />
             <em>{paper.score}</em>
-            <small>{paper.kind === "mock" ? paper.title.replace("自編模考 ", "模") : paper.period.replace("-", "/")}</small>
+            <small>{paper.kind === "monthly" ? paper.period.replace("-", "/") : paper.title.replace("自編模考 ", "模").replace(" 全題型模考 ", "全")}</small>
           </li>
         ))}
       </ol>

@@ -8,8 +8,8 @@
 //
 // Counts below are chosen so the totals still come to 52 reading / 104 listening
 // items, and so the N3-heavy first half of the year gets the 大問 that actually
-// appear on N3 (発話表現 and 即時応答 are N3-only; 統合理解 and 主張理解 are the
-// N2 additions).
+// appear on N3 (発話表現 is N3-only; 統合理解 and 主張理解 are the N2 additions;
+// 即時応答 is on both).
 
 export const READING_FORMATS = [
   {
@@ -248,3 +248,58 @@ export const listeningFormatFor = (key) =>
 
 export const READING_TOTAL = READING_FORMATS.reduce((n, f) => n + f.count, 0);
 export const LISTENING_TOTAL = LISTENING_FORMATS.reduce((n, f) => n + f.count, 0);
+
+/**
+ * The whole paper, every 大問 in order — what a 全題型模考 has to contain.
+ *
+ * Which 大問 exist, and the `chars` each 読解 passage aims for, are from the official
+ * 「大問のねらい」 for N3 and N2 and the 試験科目と問題の構成 table (2025 edition, no
+ * change announced since). The counts are counted off the official 公式問題集 第二集
+ * (2018), which says it holds about as many questions as a real sitting; the test
+ * makers note that a given sitting can differ by a question or two.
+ *
+ * `options` is 3 where the real paper reads three choices aloud and prints none.
+ * `heard` marks the parts whose question and choices are only ever heard.
+ */
+export const FULL_PAPER = {
+  N3: [
+    { key: "kanji", section: "文字・語彙", type: "漢字読み", count: 8, instruction: "＿＿＿の言葉の読み方として最もよいものを、一つ選びなさい。" },
+    { key: "orthography", section: "文字・語彙", type: "表記", count: 6, instruction: "＿＿＿の言葉を漢字で書くとき、最もよいものを、一つ選びなさい。" },
+    { key: "bunmyaku", section: "文字・語彙", type: "文脈規定", count: 11, instruction: "（　）に入れるのに最もよいものを、一つ選びなさい。" },
+    { key: "iikae", section: "文字・語彙", type: "言い換え類義", count: 5, instruction: "＿＿＿に意味が最も近いものを、一つ選びなさい。" },
+    { key: "youhou", section: "文字・語彙", type: "用法", count: 5, instruction: "次の言葉の使い方として最もよいものを、一つ選びなさい。" },
+    { key: "bunpou", section: "文法", type: "文法形式の判断", count: 13, instruction: "（　）に入れるのに最もよいものを、一つ選びなさい。" },
+    { key: "kumitate", section: "文法", type: "文の組み立て", count: 5, instruction: "★ に入る最もよいものを、一つ選びなさい。" },
+    { key: "bunshou", section: "文法", type: "文章の文法", count: 5, instruction: "文章全体の内容を考えて、【　】の中に入る最もよいものを、一つ選びなさい。" },
+    { key: "tanbun", section: "読解", type: "内容理解（短文）", count: 4, chars: 200, instruction: "次の文章を読んで、質問に答えなさい。" },
+    { key: "chuubun", section: "読解", type: "内容理解（中文）", count: 6, chars: 350, instruction: "次の文章を読んで、質問に答えなさい。" },
+    { key: "choubun", section: "読解", type: "内容理解（長文）", count: 4, chars: 550, instruction: "次の文章を読んで、質問に答えなさい。" },
+    { key: "jouhou", section: "読解", type: "情報検索", count: 2, chars: 600, instruction: "次の案内を見て、質問に答えなさい。" },
+    { key: "kadai", section: "聴解", type: "課題理解", count: 6, instruction: "まず質問を聞いて、それから話を聞いて、最もよいものを一つ選びなさい。" },
+    { key: "point", section: "聴解", type: "ポイント理解", count: 6, instruction: "まず質問を聞いて、選択肢を読んでから話を聞き、最もよいものを一つ選びなさい。" },
+    { key: "gaiyou", section: "聴解", type: "概要理解", count: 3, heard: true, instruction: "話を聞いてから、質問と選択肢を聞いて、最もよいものを一つ選びなさい。" },
+    { key: "hatsuwa", section: "聴解", type: "発話表現", count: 4, options: 3, heard: true, instruction: "説明と質問を聞いて、最もよいものを一つ選びなさい。" },
+    { key: "sokuji", section: "聴解", type: "即時応答", count: 9, options: 3, heard: true, instruction: "まず文を聞いて、それに対する返事を聞いて、最もよいものを一つ選びなさい。" },
+  ],
+  N2: [
+    { key: "kanji", section: "文字・語彙", type: "漢字読み", count: 5, instruction: "＿＿＿の言葉の読み方として最もよいものを、一つ選びなさい。" },
+    { key: "orthography", section: "文字・語彙", type: "表記", count: 5, instruction: "＿＿＿の言葉を漢字で書くとき、最もよいものを、一つ選びなさい。" },
+    { key: "gokeisei", section: "文字・語彙", type: "語形成", count: 5, instruction: "（　）に入れるのに最もよいものを、一つ選びなさい。" },
+    { key: "bunmyaku", section: "文字・語彙", type: "文脈規定", count: 7, instruction: "（　）に入れるのに最もよいものを、一つ選びなさい。" },
+    { key: "iikae", section: "文字・語彙", type: "言い換え類義", count: 5, instruction: "＿＿＿の言葉に意味が最も近いものを、一つ選びなさい。" },
+    { key: "youhou", section: "文字・語彙", type: "用法", count: 5, instruction: "次の言葉の使い方として最もよいものを、一つ選びなさい。" },
+    { key: "bunpou", section: "文法", type: "文法形式の判断", count: 12, instruction: "（　）に入れるのに最もよいものを、一つ選びなさい。" },
+    { key: "kumitate", section: "文法", type: "文の組み立て", count: 5, instruction: "★ に入る最もよいものを、一つ選びなさい。" },
+    { key: "bunshou", section: "文法", type: "文章の文法", count: 5, instruction: "文章全体の内容を考えて、【　】の中に入る最もよいものを、一つ選びなさい。" },
+    { key: "tanbun", section: "読解", type: "内容理解（短文）", count: 5, chars: 200, instruction: "次の文章を読んで、後の問いに対する答えとして最もよいものを、一つ選びなさい。" },
+    { key: "chuubun", section: "読解", type: "内容理解（中文）", count: 9, chars: 500, instruction: "次の文章を読んで、後の問いに対する答えとして最もよいものを、一つ選びなさい。" },
+    { key: "tougou", section: "読解", type: "統合理解", count: 2, chars: 600, instruction: "次のＡとＢの文章を読んで、後の問いに対する答えとして最もよいものを、一つ選びなさい。" },
+    { key: "shuchou", section: "読解", type: "主張理解（長文）", count: 3, chars: 900, instruction: "次の文章を読んで、後の問いに対する答えとして最もよいものを、一つ選びなさい。" },
+    { key: "jouhou", section: "読解", type: "情報検索", count: 2, chars: 700, instruction: "次の案内を見て、後の問いに対する答えとして最もよいものを、一つ選びなさい。" },
+    { key: "kadai", section: "聴解", type: "課題理解", count: 5, instruction: "まず質問を聞いて、それから話を聞いて、最もよいものを一つ選びなさい。" },
+    { key: "point", section: "聴解", type: "ポイント理解", count: 6, instruction: "まず質問を聞いて、選択肢を読んでから話を聞き、最もよいものを一つ選びなさい。" },
+    { key: "gaiyou", section: "聴解", type: "概要理解", count: 5, heard: true, instruction: "話を聞いてから、質問と選択肢を聞いて、最もよいものを一つ選びなさい。" },
+    { key: "sokuji", section: "聴解", type: "即時応答", count: 12, options: 3, heard: true, instruction: "まず文を聞いて、それに対する返事を聞いて、最もよいものを一つ選びなさい。" },
+    { key: "tougouListening", section: "聴解", type: "統合理解", count: 4, instruction: "長めの話を聞いて、最もよいものを一つ選びなさい。" },
+  ],
+};

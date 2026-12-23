@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { hasChineseMarker } from "./source/chinese-marker.mjs";
 import path from "node:path";
 import {READING_FORMATS,LISTENING_FORMATS,readingFormatFor,listeningFormatFor,READING_TOTAL,LISTENING_TOTAL} from "./source/jlpt-formats.mjs";
-import {PRACTICE_PER_MONTH} from "./source/build-practice.mjs";
+import {practiceCountFor} from "./source/build-practice.mjs";
 import {DEFAULT_SCHEDULE_SETTINGS} from "../src/scheduleSettings.js";
 const root=path.resolve(import.meta.dirname,"..","public","content");
 const index=JSON.parse(fs.readFileSync(path.join(root,"index.json"),"utf8"));
@@ -204,7 +204,8 @@ const examIds=new Set();
 const examSignatures=new Set();
 const examSources=new Set();
 let examQuestionCount=0;
-for(const assessment of all.assessments){
+// The 全題型模考 are hand-written, not built from cards; validate-full-mocks.mjs checks them.
+for(const assessment of all.assessments.filter(x=>x.kind!=="full")){
   if(assessment.questions?.length!==assessment.questionCount)throw new Error(`assessment question count mismatch: ${assessment.id}`);
   // 読解 and 聴解 questions carry the source item's own 大問 name now, so an exam is
   // checked for section coverage rather than one fixed label per section.
@@ -297,7 +298,7 @@ for(const [i,schedule] of index.unlockSchedule.entries()){
   // Every month must actually have a set, or the tab opens empty.
   for(const period of index.periods){
     const n=all.practice.filter(item=>item.unlockPeriod===period).length;
-    if(n!==PRACTICE_PER_MONTH)throw new Error(`practice count for ${period}: ${n} !== ${PRACTICE_PER_MONTH}`);
+    if(n!==practiceCountFor(period))throw new Error(`practice count for ${period}: ${n} !== ${practiceCountFor(period)}`);
   }
 }
 

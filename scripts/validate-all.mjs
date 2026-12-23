@@ -5,6 +5,7 @@ import path from "node:path";
 
 const scripts = [
   "validate-content.mjs",
+  "validate-full-mocks.mjs",
   "validate-readings.mjs",
   "validate-vocab-source-metadata.mjs",
   "validate-sense-translation-jobs.mjs",
@@ -22,6 +23,7 @@ const scripts = [
   "validate-reading-speed.mjs",
   "validate-weak-questions.mjs",
   "validate-assessment-stats.mjs",
+  "validate-speech.mjs",
 ];
 
 const here = import.meta.dirname;

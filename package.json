@@ -13,6 +13,7 @@
     "translate:examples": "node scripts/translate-examples.mjs",
     "export:text": "node scripts/export-content-text.mjs",
     "validate:content": "node scripts/validate-content.mjs",
+    "validate:full-mocks": "node scripts/validate-full-mocks.mjs",
     "validate:vocab-translations": "node scripts/validate-vocab-translations.mjs",
     "validate:grammar": "node scripts/validate-grammar-content.mjs",
     "validate:progress": "node scripts/validate-daily-progress.mjs",
@@ -27,7 +28,8 @@
     "validate:study-balance": "node scripts/validate-study-balance.mjs",
     "validate:reading-speed": "node scripts/validate-reading-speed.mjs",
     "validate:weak-questions": "node scripts/validate-weak-questions.mjs",
-    "validate:assessment-stats": "node scripts/validate-assessment-stats.mjs"
+    "validate:assessment-stats": "node scripts/validate-assessment-stats.mjs",
+    "validate:speech": "node scripts/validate-speech.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
