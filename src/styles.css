@@ -1,19 +1,61 @@
+/* Every colour that has to change in the dark lives here. --green is for text and
+   borders; --fill is the solid green that white text sits on. */
 :root {
   font-family: "Noto Sans TC", system-ui, sans-serif;
-  color: #17251e;
-  background: #f3f4ef;
+  color: var(--ink);
+  background: var(--bg);
   font-synthesis: none;
-  --ink: #17251e;
-  --green: #173d2d;
-  --moss: #4a6a55;
+  color-scheme: light;
+  --bg: #f3f4ef;
+  --surface: #fff;
+  --tint: #f7f8f4;
+  --tint-2: #eef2ec;
   --pale: #e6ece4;
   --line: #d7ddd4;
+  --ink: #17251e;
   /* The one grey for secondary text: over 4.5 on white and on every panel tint. */
   --caption: #59655d;
-  --shell: 1760px;
-  --paper: #fbfcf8;
+  --green: #173d2d;
+  --fill: #173d2d;
+  --moss: #4a6a55;
   --red: #a85043;
   --gold: #c79a4c;
+  --ok-bg: #e5f0e6;
+  --ok-text: #225a38;
+  --ok-line: #7daf8e;
+  --bad-bg: #f8e9e6;
+  --bad-text: #8f4034;
+  --bad-line: #d39a91;
+  --warn-bg: #fff4dc;
+  --warn-text: #765822;
+  --shell: 1760px;
+}
+/* On paper the page stays light. */
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #121815;
+    --surface: #1a221e;
+    --tint: #212b26;
+    --tint-2: #1e2823;
+    --pale: #2c3831;
+    --line: #3a4840;
+    --ink: #e4ebe5;
+    --caption: #a5b3a9;
+    --green: #a9d3ba;
+    --fill: #275a44;
+    --moss: #9bbda8;
+    --red: #e89a8d;
+    --gold: #d9b063;
+    --ok-bg: #203c2d;
+    --ok-text: #a8dcba;
+    --ok-line: #4f8d69;
+    --bad-bg: #432621;
+    --bad-text: #f0b0a5;
+    --bad-line: #94564c;
+    --warn-bg: #3a3119;
+    --warn-text: #e8cd92;
+  }
 }
 * {
   box-sizing: border-box;
@@ -40,7 +82,7 @@ a {
 }
 .topbar {
   height: 72px;
-  background: #fff;
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
   display: flex;
   align-items: center;
@@ -115,6 +157,17 @@ a {
   font-size: 12px;
   color: var(--caption);
 }
+.theme-button {
+  width: 36px;
+  height: 36px;
+  margin-right: 10px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--green);
+  line-height: 1;
+  cursor: pointer;
+}
 .hamburger {
   display: none;
   border: 0;
@@ -152,7 +205,7 @@ a {
   font: 700 clamp(25px, 2.4vw, 34px) "Noto Serif JP";
   letter-spacing: 0.04em;
   margin: 9px 0;
-  color: #183828;
+  color: var(--ink);
 }
 .page-intro p,
 .page-title p {
@@ -174,18 +227,47 @@ a {
   flex-wrap: wrap;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #f7f8f4;
+  background: var(--tint);
   padding: 10px 14px;
   margin-bottom: 24px;
 }
-.period-picker label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.period-picker > b {
   font-size: 12px;
   color: var(--moss);
-  font-weight: 700;
   letter-spacing: 0.08em;
+}
+.period-tabs {
+  display: none;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.period-tabs button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--green);
+  font-size: 14px;
+  cursor: pointer;
+}
+.period-tabs button.active {
+  border-color: var(--green);
+  background: var(--fill);
+  color: #fff;
+}
+.period-tabs small {
+  margin-left: 5px;
+  font-size: 11px;
+}
+@media (min-width: 900px) {
+  .period-tabs {
+    display: flex;
+  }
+  .period-picker select,
+  .period-picker .period-step {
+    display: none;
+  }
 }
 .period-picker select {
   border: 1px solid var(--line);
@@ -194,8 +276,8 @@ a {
   font-size: 15px;
   font-weight: 400;
   letter-spacing: normal;
-  background: #fff;
-  color: #183828;
+  background: var(--surface);
+  color: var(--ink);
 }
 .period-step {
   display: flex;
@@ -206,7 +288,7 @@ a {
   height: 34px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--surface);
   color: var(--green);
   font-size: 18px;
   line-height: 1;
@@ -225,9 +307,6 @@ a {
   .period-picker {
     gap: 10px;
   }
-  .period-picker label {
-    flex: 1 1 auto;
-  }
   .period-picker select {
     flex: 1 1 auto;
     min-width: 0;
@@ -240,7 +319,7 @@ a {
 /* JLPT 大問 name on a reading/listening item, so the learner can tell which kind
    of question they are practising. */
 .jlpt-badge {
-  background: #e5ebe3;
+  background: var(--ok-bg);
   color: var(--green);
   border-radius: 4px;
   padding: 1px 6px;
@@ -290,10 +369,10 @@ a {
   color: #fff;
 }
 .lesson-list button.correct .answered-mark {
-  background: var(--green);
+  background: var(--fill);
 }
 .lesson-list button.partial .answered-mark {
-  background: #b8863b;
+  background: #8f681f;
 }
 .answered-tag {
   display: inline-block;
@@ -305,12 +384,12 @@ a {
   letter-spacing: 0.04em;
 }
 .answered-tag.correct {
-  background: #e5ebe3;
+  background: var(--ok-bg);
   color: var(--green);
 }
 .answered-tag.partial {
-  background: #f5ead6;
-  color: #8a5f1c;
+  background: var(--warn-bg);
+  color: var(--warn-text);
 }
 .segmented.four-up {
   display: grid;
@@ -329,22 +408,6 @@ a {
   .segmented.four-up small {
     display: block;
   }
-}
-/* 文字・語彙 / 文法 practice: a worksheet, since the questions are short. */
-.practice-note {
-  margin-left: 8px;
-  color: var(--caption);
-}
-.practice-item {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 18px;
-  background: #fff;
-}
-.practice-list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
 }
 .practice-item .passage-questions {
   display: grid;
@@ -392,7 +455,7 @@ a {
   text-align: left;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--surface);
   padding: 11px 14px;
   font: inherit;
   cursor: pointer;
@@ -402,17 +465,17 @@ a {
 }
 .practice-item .option-grid > button.correct {
   border-color: var(--green);
-  background: #e5ebe3;
+  background: var(--ok-bg);
   color: var(--green);
 }
 .practice-item .option-grid > button.wrong {
-  border-color: #c0796d;
-  background: #f7e9e6;
-  color: #8a3e35;
+  border-color: var(--bad-line);
+  background: var(--bad-bg);
+  color: var(--bad-text);
 }
 .question-number {
   display: inline-block;
-  background: var(--green);
+  background: var(--fill);
   color: #fff;
   border-radius: 4px;
   font-size: 12px;
@@ -428,7 +491,7 @@ a {
   display: grid;
   place-content: center;
   text-align: center;
-  background: #fff;
+  background: var(--surface);
   flex: none;
 }
 .today-ring strong {
@@ -448,7 +511,7 @@ a {
   padding: 20px 22px;
   border: 1px solid var(--line);
   border-top: 4px solid var(--moss);
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 10px 30px rgba(34, 55, 43, 0.04);
 }
 .daily-pace.ahead {
@@ -477,23 +540,23 @@ a {
   flex: none;
   padding: 7px 12px;
   border-radius: 999px;
-  background: #edf3ec;
+  background: var(--tint-2);
   color: var(--green);
   font-size: 12px;
 }
 .daily-pace.ahead .pace-indicator {
-  background: #e5f2e9;
-  color: #2e6849;
+  background: var(--ok-bg);
+  color: var(--ok-text);
 }
 .daily-pace.behind .pace-indicator {
-  background: #f8e9e6;
-  color: #984434;
+  background: var(--bad-bg);
+  color: var(--bad-text);
 }
 .daily-pace-bar {
   height: 8px;
   margin: 16px 0;
   overflow: hidden;
-  background: #e7ebe5;
+  background: var(--pale);
 }
 .daily-pace-bar i {
   display: block;
@@ -514,7 +577,7 @@ a {
 }
 .daily-pace-grid article {
   padding: 10px 12px;
-  background: #f7f8f4;
+  background: var(--tint);
 }
 .daily-pace-grid span,
 .daily-pace-grid small {
@@ -571,7 +634,7 @@ a {
   align-items: center;
   gap: 4px 14px;
   padding: 8px 18px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-left: 4px solid var(--gold);
 }
@@ -594,7 +657,7 @@ a {
 .media-workspace,
 .report-card,
 .settings-grid article {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: 0 10px 35px rgba(34, 55, 43, 0.04);
 }
@@ -633,7 +696,7 @@ a {
 }
 .reveal {
   border: 1px solid var(--line);
-  background: var(--paper);
+  background: var(--tint);
   padding: 10px 22px;
   margin-top: 24px;
   cursor: pointer;
@@ -661,7 +724,7 @@ a {
   position: sticky;
   bottom: 0;
   z-index: 5;
-  background: #fff;
+  background: var(--surface);
   border-top: 1px solid var(--line);
   align-items: center;
   gap: 12px;
@@ -672,11 +735,11 @@ a {
   padding: 11px 22px;
   font: inherit;
   font-weight: 700;
-  background: #fff;
+  background: var(--surface);
   flex: 0 0 auto;
 }
 .study-quiz-card .study-quiz-footer button:not(:disabled) {
-  background: var(--green);
+  background: var(--fill);
   border-color: var(--green);
   color: #fff;
 }
@@ -724,7 +787,7 @@ a {
   gap: 12px;
   align-items: flex-start;
   border: 1px solid var(--line);
-  background: #fbfcf8;
+  background: var(--tint);
   padding: 14px;
   text-align: left;
   cursor: pointer;
@@ -740,7 +803,7 @@ a {
   height: 26px;
   flex: none;
   border-radius: 50%;
-  background: #e6ece4;
+  background: var(--pale);
   color: var(--green);
 }
 .study-quiz-options button span {
@@ -748,12 +811,12 @@ a {
   overflow-wrap: anywhere;
 }
 .study-quiz-options button.correct {
-  border-color: #6ea985;
-  background: #edf7f0;
+  border-color: var(--ok-line);
+  background: var(--ok-bg);
 }
 .study-quiz-options button.wrong {
-  border-color: #dc9a91;
-  background: #fff1ef;
+  border-color: var(--bad-line);
+  background: var(--bad-bg);
 }
 .study-quiz-options button.selected {
   box-shadow: inset 0 0 0 2px rgba(23, 61, 45, 0.08);
@@ -762,16 +825,16 @@ a {
   margin-top: 16px;
   padding: 13px 15px;
   border: 1px solid var(--line);
-  background: #f7f8f4;
+  background: var(--tint);
   display: grid;
   gap: 4px;
 }
 .study-quiz-feedback.correct {
-  border-color: #7daf8e;
-  color: #225a38;
+  border-color: var(--ok-line);
+  color: var(--ok-text);
 }
 .study-quiz-feedback.wrong {
-  border-color: #d39a91;
+  border-color: var(--bad-line);
   color: var(--red);
 }
 .study-quiz-footer button {
@@ -796,7 +859,7 @@ a {
   text-align: left;
   border: 0;
   border-top: 1px solid var(--line);
-  background: #fff;
+  background: var(--surface);
   padding: 17px 0;
   cursor: pointer;
 }
@@ -814,7 +877,7 @@ a {
   color: var(--caption);
 }
 .week-card {
-  background: var(--green);
+  background: var(--fill);
   color: #fff;
   padding: 20px;
   margin-top: 24px;
@@ -852,7 +915,7 @@ a {
   padding: 12px 15px;
   cursor: pointer;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--surface);
   color: inherit;
 }
 .media-jump button strong {
@@ -896,8 +959,8 @@ a {
   margin: 18px 0 0;
   padding: 12px 15px;
   border-left: 3px solid var(--moss);
-  background: #eef3ec;
-  color: #455b4d;
+  background: var(--tint-2);
+  color: var(--caption);
   font-size: 12px;
   line-height: 1.7;
 }
@@ -923,7 +986,7 @@ a {
 .settings-grid input[type="date"],
 .settings-grid input[type="number"] {
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--surface);
   padding: 12px 14px;
 }
 .toolbar label {
@@ -937,9 +1000,9 @@ a {
   gap: 14px;
   margin: 14px 0;
   padding: 12px 14px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
-  color: #53665a;
+  color: var(--caption);
   font-size: 13px;
 }
 .library-pagination.compact {
@@ -958,7 +1021,7 @@ a {
 }
 .library-pagination button {
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--surface);
   color: var(--green);
   padding: 8px 12px;
   cursor: pointer;
@@ -984,7 +1047,7 @@ a {
   grid-template-columns: 52px 1fr 42px 60px;
   gap: 14px;
   align-items: center;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   padding: 13px 18px;
 }
@@ -1003,7 +1066,7 @@ a {
 }
 .library-list > article > button {
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--surface);
   border-radius: 50%;
   width: 34px;
   height: 34px;
@@ -1031,22 +1094,30 @@ a {
 }
 .segmented button {
   border: 0;
-  background: #fff;
+  background: var(--surface);
   padding: 10px 22px;
 }
 .segmented button.active {
-  background: var(--green);
+  background: var(--fill);
   color: #fff;
 }
 .media-layout {
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
   gap: 22px;
+  align-items: start;
+}
+.lesson-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
 }
 .lesson-list {
-  max-height: 700px;
+  position: sticky;
+  top: 84px;
+  max-height: calc(100vh - 100px);
   overflow: auto;
-  background: #eef1eb;
+  background: var(--tint-2);
   border: 1px solid var(--line);
   padding: 10px;
 }
@@ -1060,9 +1131,21 @@ a {
   padding: 13px 12px;
   cursor: pointer;
 }
+/* One line per question: 35 of them wrapped over two or three is a wall of text. */
+.one-line .lesson-list button > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.one-line .lesson-list button.answered > span {
+  padding-right: 24px;
+}
 .lesson-list button.active {
-  background: #fff;
+  background: var(--surface);
   color: var(--green);
+  box-shadow: inset 3px 0 0 var(--green);
 }
 .lesson-list button > b {
   font: 700 18px "Noto Serif JP";
@@ -1080,6 +1163,7 @@ a {
 }
 .media-workspace {
   padding: 28px;
+  scroll-margin-top: 84px;
 }
 .media-head {
   display: flex;
@@ -1120,14 +1204,14 @@ a {
 }
 .news-meta span {
   padding: 3px 8px;
-  background: var(--green);
+  background: var(--fill);
   color: #fff;
   letter-spacing: 0.08em;
 }
 .news-article {
   padding: 20px 22px;
   border-top: 4px solid var(--green);
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 8px 24px rgba(28, 65, 48, 0.06);
 }
 .news-article .article-tag {
@@ -1144,7 +1228,7 @@ a {
   margin: 14px 0;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  background: #f7f7f3;
+  background: var(--tint);
   color: var(--caption);
   font-size: 12px;
   line-height: 1.7;
@@ -1157,10 +1241,10 @@ a {
   min-height: 90px;
   border: 1px solid var(--line);
   padding: 13px;
-  background: #fafbf8;
+  background: var(--tint);
 }
 .listening-player {
-  background: #f4f6f1;
+  background: var(--tint);
   padding: 25px;
   margin: 22px 0;
   display: grid;
@@ -1173,7 +1257,7 @@ a {
   height: 52px;
   border-radius: 50%;
   border: 0;
-  background: var(--green);
+  background: var(--fill);
   color: #fff;
 }
 .listening-player p {
@@ -1184,7 +1268,7 @@ a {
 .listening-player > button:not(.play-big):not(.text-button),
 .line-buttons button {
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--surface);
   padding: 8px;
 }
 .line-replay {
@@ -1224,17 +1308,17 @@ a {
   width: 100%;
   text-align: left;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--surface);
   padding: 11px 14px;
   cursor: pointer;
 }
 .question .option-grid > button.correct {
   border-color: var(--moss);
-  background: #e9f1e9;
+  background: var(--ok-bg);
 }
 .question .option-grid > button.wrong {
   border-color: var(--red);
-  background: #f8ecea;
+  background: var(--bad-bg);
 }
 .question .option-grid > button:disabled {
   color: inherit;
@@ -1243,13 +1327,13 @@ a {
 .redo-button {
   margin-top: 6px;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--surface);
   color: var(--green);
   padding: 10px 14px;
   cursor: pointer;
 }
 .explanation {
-  color: #5d6d63;
+  color: var(--caption);
   font-size: 13px;
 }
 .media-nav-actions {
@@ -1263,13 +1347,13 @@ a {
 }
 .media-nav-actions button {
   border: 1px solid var(--green);
-  background: #fff;
+  background: var(--surface);
   color: var(--green);
   padding: 10px 14px;
   cursor: pointer;
 }
 .media-nav-actions button:last-child {
-  background: var(--green);
+  background: var(--fill);
   color: #fff;
 }
 .media-nav-actions button:disabled {
@@ -1297,7 +1381,7 @@ a {
   gap: 15px;
 }
 .assessment-grid article {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   padding: 22px;
 }
@@ -1321,7 +1405,7 @@ a {
    every caption inside them is the grey written for a white card, so grey sat on
    dark green and could not be read. A panel of figures is not a notice. */
 .data-card {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   padding: 21px;
   margin-top: 24px;
@@ -1400,7 +1484,7 @@ a {
   gap: 2px 12px;
   position: relative;
   padding: 5px 9px;
-  background: #fbfcfb;
+  background: var(--tint);
   border: 1px solid var(--line);
 }
 .speed-runs i {
@@ -1412,7 +1496,7 @@ a {
   z-index: 0;
 }
 .speed-runs i.correct {
-  background: #d9e5dc;
+  background: var(--ok-bg);
 }
 .speed-runs em,
 .speed-runs small {
@@ -1512,7 +1596,7 @@ a {
   background: var(--green);
 }
 .score-trend i.fail {
-  background: #e0c7c1;
+  background: var(--bad-line);
 }
 .score-trend li.is-mock i {
   outline: 1px solid var(--moss);
@@ -1556,7 +1640,7 @@ a {
   gap: 14px;
   padding: 12px 18px;
   margin-bottom: 16px;
-  background: var(--green);
+  background: var(--fill);
   color: #fff;
 }
 .drill-bar span {
@@ -1571,7 +1655,7 @@ a {
   cursor: pointer;
 }
 .drill-card {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   padding: 22px;
 }
@@ -1596,7 +1680,7 @@ a {
   text-align: left;
   padding: 11px 14px;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--surface);
   color: inherit;
   cursor: pointer;
 }
@@ -1605,11 +1689,11 @@ a {
 }
 .drill-options button.correct {
   border-color: var(--green);
-  background: #eef4f0;
+  background: var(--ok-bg);
 }
 .drill-options button.wrong {
   border-color: var(--red);
-  background: #f7eeeb;
+  background: var(--bad-bg);
 }
 .drill-feedback {
   margin-top: 16px;
@@ -1671,7 +1755,7 @@ a {
   margin: 0;
   padding: 7px 10px;
   border: 1px solid var(--line);
-  background: #fbfcfb;
+  background: var(--tint);
   color: inherit;
   text-align: left;
 }
@@ -1700,7 +1784,7 @@ a {
 .report-card button,
 .primary {
   border: 1px solid var(--green);
-  background: #fff;
+  background: var(--surface);
   color: var(--green);
   padding: 10px 16px;
   margin: 4px;
@@ -1721,14 +1805,14 @@ a {
   gap: 12px;
   margin-bottom: 14px;
   padding: 12px 14px;
-  background: rgba(255, 255, 255, 0.96);
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
   border: 1px solid var(--line);
   box-shadow: 0 10px 28px rgba(34, 55, 43, 0.08);
   backdrop-filter: blur(10px);
 }
 .exam-control-bar button {
   border: 1px solid var(--green);
-  background: #fff;
+  background: var(--surface);
   color: var(--green);
   padding: 10px 16px;
   cursor: pointer;
@@ -1749,7 +1833,7 @@ a {
 .exam-control-clock {
   min-width: 82px;
   padding: 10px 14px;
-  background: var(--green);
+  background: var(--fill);
   color: #fff;
   text-align: center;
   font-weight: 700;
@@ -1760,7 +1844,7 @@ a {
   font-weight: 400;
 }
 .exam-control-clock.over {
-  background: var(--red);
+  background: #a85043;
 }
 .exam-mobile-answer-strip {
   display: none;
@@ -1774,7 +1858,7 @@ a {
 .exam-answer-card {
   position: sticky;
   top: 150px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   padding: 18px;
   box-shadow: 0 10px 35px rgba(34, 55, 43, 0.04);
@@ -1792,7 +1876,7 @@ a {
   font: 700 20px "Noto Serif JP";
 }
 .answer-card-head > strong {
-  color: #59645d;
+  color: var(--caption);
   font-size: 12px;
 }
 .answer-card-stats {
@@ -1803,7 +1887,7 @@ a {
 }
 .answer-card-stats article {
   padding: 9px;
-  background: #f7f8f4;
+  background: var(--tint);
   text-align: center;
 }
 .answer-card-stats span {
@@ -1818,15 +1902,22 @@ a {
   font: 700 19px "Noto Serif JP";
 }
 .answer-card-grid {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 4px;
   max-height: calc(100vh - 290px);
   overflow-y: auto;
 }
-.answer-card-section {
-  grid-column: 1 / -1;
-  margin-top: 6px;
+.answer-card-section > div {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+}
+/* Each heading stays put until the next section pushes it out. */
+.answer-card-section > b {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: block;
+  padding: 6px 0 4px;
+  background: var(--surface);
   color: var(--caption);
   font-size: 12px;
 }
@@ -1850,34 +1941,34 @@ a {
 }
 .answer-card-grid button.answered,
 .answer-card-legend i.answered {
-  background: #f4efe4 !important;
+  background: var(--warn-bg) !important;
   color: var(--green);
   border-color: var(--moss);
 }
 .answer-card-grid button.unanswered,
 .answer-card-legend i.unanswered {
-  background: #fff !important;
+  background: var(--surface) !important;
   color: var(--caption);
   border-color: var(--line);
 }
 .answer-card-grid button.correct,
 .answer-card-legend i.correct {
-  background: #dceee2 !important;
-  color: #2e6849;
-  border-color: #9fd1b2;
+  background: var(--ok-bg) !important;
+  color: var(--ok-text);
+  border-color: var(--ok-line);
 }
 .answer-card-grid button.wrong,
 .answer-card-legend i.wrong {
-  background: #f8e9e6 !important;
-  color: #984434;
-  border-color: #e6b1aa;
+  background: var(--bad-bg) !important;
+  color: var(--bad-text);
+  border-color: var(--bad-line);
 }
 .answer-card-grid button:hover {
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(34, 55, 43, 0.1);
 }
 .answer-card-grid button.current {
-  background: #fff !important;
+  background: var(--surface) !important;
   border-color: var(--gold);
   color: var(--green);
   outline: 1px solid var(--gold);
@@ -1905,7 +1996,7 @@ a {
   justify-content: space-between;
   align-items: baseline;
   gap: 4px 16px;
-  scroll-margin-top: 150px;
+  scroll-margin-top: 166px;
 }
 .exam-page-head h2 {
   margin: 0;
@@ -1924,7 +2015,7 @@ a {
   gap: 6px 12px;
   margin-top: 12px;
   padding: 8px 12px;
-  background: #f5f7f2;
+  background: var(--tint);
 }
 .exam-group .passage-group.split {
   padding: 6px 0 18px;
@@ -1935,7 +2026,7 @@ a {
 }
 .exam-sheet {
   min-width: 0;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   padding: 24px 28px;
 }
@@ -1948,7 +2039,7 @@ a {
 }
 .primary,
 .assessment-grid button:hover {
-  background: var(--green) !important;
+  background: var(--fill) !important;
   color: #fff !important;
 }
 .primary:disabled {
@@ -1961,7 +2052,7 @@ a {
   margin-bottom: 22px;
 }
 .metric-grid article {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   padding: 21px;
 }
@@ -1985,7 +2076,7 @@ a {
 }
 .progress-bar {
   height: 8px;
-  background: #e3e7e1;
+  background: var(--pale);
   margin: 22px 0;
 }
 .progress-bar i {
@@ -2062,7 +2153,7 @@ a {
   align-items: center;
   gap: 10px;
   padding: 12px 14px;
-  background: #f7f8f4;
+  background: var(--tint);
   border: 1px solid var(--line);
 }
 .toggle-row input {
@@ -2074,8 +2165,8 @@ a {
   justify-content: flex-end;
 }
 .warning {
-  background: #fff4dc;
-  color: #765822;
+  background: var(--warn-bg);
+  color: var(--warn-text);
   padding: 12px;
   font-size: 12px;
 }
@@ -2098,8 +2189,8 @@ a {
   color: var(--moss);
 }
 .status-dot.active {
-  background: #e5f2e9;
-  color: #2e6849;
+  background: var(--ok-bg);
+  color: var(--ok-text);
 }
 .settings-grid a {
   color: var(--green);
@@ -2116,7 +2207,7 @@ a {
   place-content: center;
   gap: 8px;
   text-align: center;
-  background: var(--green);
+  background: var(--fill);
   color: #fff;
 }
 .loading-screen b {
@@ -2131,7 +2222,7 @@ a {
 }
 .account-chip {
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--surface);
   border-radius: 999px;
   padding: 7px 10px;
   display: flex;
@@ -2178,7 +2269,7 @@ a {
   align-items: center;
   gap: 8px;
   margin: 12px 0;
-  color: #5d6d63;
+  color: var(--caption);
 }
 .drive-card small {
   display: block;
@@ -2194,13 +2285,13 @@ a {
 }
 .form-error {
   padding: 11px 13px;
-  background: #fff4dc;
-  color: #765822;
+  background: var(--warn-bg);
+  color: var(--warn-text);
   font-size: 13px;
 }
 .form-error {
-  background: #f8ecea;
-  color: #8a3e35;
+  background: var(--bad-bg);
+  color: var(--bad-text);
 }
 @media (max-width: 1050px) {
   .topbar nav button {
@@ -2250,7 +2341,7 @@ a {
     right: 10px;
     top: 60px;
     width: 180px;
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--line);
     box-shadow: 0 15px 50px #0002;
     flex-direction: column;
@@ -2258,7 +2349,7 @@ a {
   }
   .drawer button {
     border: 0;
-    background: #fff;
+    background: var(--surface);
     text-align: left;
     padding: 13px;
   }
@@ -2475,12 +2566,19 @@ a {
     display: flex;
     overflow-x: auto;
     margin-bottom: 13px;
+    top: 60px;
+    z-index: 5;
+    padding: 6px;
+  }
+  .topbar-collapsed .lesson-list {
+    top: 0;
   }
   .lesson-list button {
     min-width: 210px;
   }
   .media-workspace {
     padding: 17px;
+    scroll-margin-top: 150px;
   }
   .media-head h2 {
     font-size: 20px;
@@ -2545,13 +2643,13 @@ a {
     bottom: 0;
     grid-template-columns: repeat(5, 1fr);
     height: 68px;
-    background: #fff;
+    background: var(--surface);
     border-top: 1px solid var(--line);
     padding-bottom: env(safe-area-inset-bottom);
   }
   .bottom-nav button {
     border: 0;
-    background: #fff;
+    background: var(--surface);
     color: var(--caption);
     font-size: 11px;
   }
@@ -2561,7 +2659,7 @@ a {
   }
   .bottom-nav button.active {
     color: var(--green);
-    background: #eef2ec;
+    background: var(--tint-2);
   }
   .bottom-nav span {
     display: block;
@@ -2647,7 +2745,7 @@ a {
   .exam-group,
   .review-item,
   .review-item article {
-    scroll-margin-top: 170px;
+    scroll-margin-top: 192px;
   }
   .type-bars button {
     min-height: 44px;
@@ -2666,7 +2764,7 @@ a {
     max-width: 100%;
     overflow-x: auto;
     overflow-y: hidden;
-    gap: 5px;
+    gap: 14px;
     padding-bottom: 2px;
     scrollbar-width: thin;
     -webkit-overflow-scrolling: touch;
@@ -2679,7 +2777,7 @@ a {
     line-height: 1;
   }
   .mock-exam-section .exam-sheet fieldset {
-    scroll-margin-top: 170px;
+    scroll-margin-top: 192px;
   }
   .mock-exam-section .page-title {
     margin-bottom: 8px;
@@ -2703,14 +2801,22 @@ a {
   }
   .answer-card-section {
     flex: none;
-    align-self: center;
-    margin: 0 2px 0 8px;
+  }
+  .answer-card-section > div {
+    display: flex;
+    gap: 5px;
+  }
+  .answer-card-section > b {
+    left: 0;
+    width: max-content;
+    padding: 2px 0 3px;
+    background: none;
   }
   .lesson-list-head {
     flex: 0 0 104px;
   }
   .exam-page-head {
-    scroll-margin-top: 170px;
+    scroll-margin-top: 192px;
   }
   .lesson-top button,
   .example-audio,
@@ -2773,15 +2879,15 @@ a {
   }
 }
 body {
-  background: #f3f4ef;
+  background: var(--bg);
 }
 .usage-note {
   display: block;
   max-width: 640px;
   margin: 14px auto 0;
   padding: 11px 14px;
-  background: #eef3ec;
-  color: #455b4d;
+  background: var(--tint-2);
+  color: var(--caption);
   font-size: 13px;
   line-height: 1.7;
   text-align: left;
@@ -2807,7 +2913,7 @@ body {
 }
 .example-audio {
   border: 1px solid var(--moss);
-  background: #fff;
+  background: var(--surface);
   color: var(--green);
   padding: 7px 11px;
   font-size: 12px;
@@ -2835,14 +2941,14 @@ body {
   margin: 10px 0 0;
   padding: 9px 12px;
   border-left: 3px solid var(--moss);
-  background: #f4f7f2;
-  color: #425348;
+  background: var(--tint);
+  color: var(--caption);
   font-size: 13px;
   line-height: 1.7;
 }
 .example-translation p {
   margin: 0;
-  color: #425348;
+  color: var(--caption);
 }
 .example-translation p + p {
   margin-top: 6px;
@@ -2853,7 +2959,7 @@ body {
   color: var(--green);
 }
 .exam-notice {
-  background: #fff;
+  background: var(--surface);
   border: 2px solid var(--green);
   padding: 15px 20px;
   margin-bottom: 18px;
@@ -2872,7 +2978,7 @@ body {
   margin-bottom: 7px;
 }
 .question-meta span {
-  background: var(--green);
+  background: var(--fill);
   color: #fff;
   padding: 3px 8px;
   font-size: 12px;
@@ -2883,12 +2989,12 @@ body {
 }
 .exam-instruction {
   font-size: 12px;
-  color: #5d6d63;
+  color: var(--caption);
 }
 .exam-passage {
   max-width: 100%;
   white-space: pre-line;
-  background: #f5f7f2;
+  background: var(--tint);
   border-left: 3px solid var(--moss);
   padding: 15px;
   line-height: 1.9;
@@ -2920,7 +3026,7 @@ body {
 }
 .exam-actions button {
   border: 1px solid var(--green);
-  background: #fff;
+  background: var(--surface);
   color: var(--green);
   padding: 10px 16px;
 }
@@ -2931,7 +3037,7 @@ body {
 .review-summary {
   display: flex;
   justify-content: space-between;
-  background: var(--green);
+  background: var(--fill);
   color: #fff;
   padding: 18px 22px;
   margin-bottom: 18px;
@@ -2941,7 +3047,7 @@ body {
   gap: 16px;
 }
 .exam-group {
-  scroll-margin-top: 150px;
+  scroll-margin-top: 166px;
 }
 .review-item,
 .review-item article {
@@ -2953,7 +3059,7 @@ body {
   border-top: 1px solid var(--line);
 }
 .review-item {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   padding: 22px;
 }
@@ -2972,16 +3078,16 @@ body {
   padding: 7px;
 }
 .review-item li.correct {
-  background: #e5f0e6;
-  color: #1f5b36;
+  background: var(--ok-bg);
+  color: var(--ok-text);
   font-weight: 700;
 }
 .review-item li.wrong {
-  background: #f7e9e6;
-  color: #9b4137;
+  background: var(--bad-bg);
+  color: var(--bad-text);
 }
 .answer-explanation {
-  background: #fff5dc;
+  background: var(--warn-bg);
   padding: 12px;
   line-height: 1.7;
   font-size: 13px;
@@ -3068,6 +3174,11 @@ body {
     margin-right: 4px;
     padding: 6px 9px;
   }
+  .theme-button {
+    width: 40px;
+    height: 40px;
+    margin-right: 0;
+  }
   .hamburger {
     margin-left: 4px;
   }
@@ -3106,7 +3217,7 @@ label.report-period {
   border-radius: 8px;
   padding: 6px 10px;
   font-size: 14px;
-  background: #fff;
+  background: var(--surface);
   color: inherit;
 }
 @media (max-width: 520px) {

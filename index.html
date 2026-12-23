@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#173d2d" />
     <meta name="description" content="日語階梯：N3 到 N2 的完整年度離線學習計畫。" />
+    <script>
+      // Before the first paint, so a dark page never flashes white. ThemeButton takes over.
+      document.documentElement.dataset.theme =
+        localStorage.getItem("nihongo-stairs-theme") ||
+        (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    </script>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/icon.svg" />
     <link rel="apple-touch-icon" href="./icons/icon-180.png" />

@@ -81,10 +81,8 @@ const DEFAULT_PAGE_STATES = {
   media: {
     type: "reading",
     selected: 0,
-    transcript: false,
     answers: {},
-    replays: 0,
-    elapsed: 0,
+    times: {},
     startedAt: null,
     summaries: {},
     scrollY: 0,
@@ -630,6 +628,7 @@ function Header({ view, setView, completed, menuOpen, setMenuOpen, drive }) {
           <i />
           {drive.connected ? "硬碟已連結" : "雲端硬碟"}
         </button>
+        <ThemeButton />
         <div className="header-progress">
           <strong>{completed}</strong>
           <span>已完成</span>
@@ -763,15 +762,67 @@ function DailyPaceCard({ pace, compact = false }) {
   );
 }
 
+const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
+
+/**
+ * 暗黑模式. index.html sets the first theme before anything is drawn. The choice stays on
+ * this device, and choosing what the system already shows goes back to following it.
+ */
+function ThemeButton() {
+  const [theme, setTheme] = useState(document.documentElement.dataset.theme);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+  useEffect(() => {
+    const follow = () => {
+      if (!localStorage.getItem("nihongo-stairs-theme")) setTheme(systemDark.matches ? "dark" : "light");
+    };
+    systemDark.addEventListener("change", follow);
+    return () => systemDark.removeEventListener("change", follow);
+  }, []);
+  const next = theme === "dark" ? "light" : "dark";
+  const label = next === "dark" ? "切換到暗黑模式" : "切換到淺色模式";
+  return (
+    <button
+      type="button"
+      className="theme-button"
+      aria-label={label}
+      title={label}
+      onClick={() => {
+        if (systemDark.matches === (next === "dark")) localStorage.removeItem("nihongo-stairs-theme");
+        else localStorage.setItem("nihongo-stairs-theme", next);
+        setTheme(next);
+      }}
+    >
+      {next === "dark" ? "☾" : "☀"}
+    </button>
+  );
+}
+
 /** Month switcher for 分科練習. It offers only the months that hold something. */
 function PeriodPicker({ months, period, setViewPeriod, currentPeriod, hint }) {
   const index = months.indexOf(period);
   return (
     <div className="period-picker">
-      <label>
-        <span>教材月份</span>
+      <b>教材月份</b>
+      {/* The stylesheet shows the row of months where it fits, else the menu and arrows. */}
+      <div className="period-tabs" role="group" aria-label="教材月份">
+        {months.map((month) => (
+          <button
+            key={month}
+            type="button"
+            className={month === period ? "active" : ""}
+            aria-pressed={month === period}
+            onClick={() => setViewPeriod(month)}
+          >
+            {formatPeriod(month)}
+            {month === currentPeriod && <small>本月</small>}
+          </button>
+        ))}
+      </div>
         <select
           value={period}
+          aria-label="教材月份"
           onChange={(event) => setViewPeriod(event.target.value)}
         >
           {months.map((month) => (
@@ -781,7 +832,6 @@ function PeriodPicker({ months, period, setViewPeriod, currentPeriod, hint }) {
             </option>
           ))}
         </select>
-      </label>
       <div className="period-step">
         <button
           type="button"
@@ -1617,18 +1667,53 @@ function PassageGroup({ passage, audio, settings, className = "", head, children
   );
 }
 
+/** The list down the left of 分科練習, the same for all four sections. */
+function LessonList({ head, entries, selected, onSelect }) {
+  const list = useRef(null);
+  // Follow the open question inside the list's own scroll area, never the page's.
+  useEffect(() => {
+    const box = list.current.getBoundingClientRect();
+    const at = list.current.querySelector(".active")?.getBoundingClientRect();
+    if (at && (at.top < box.top || at.bottom > box.bottom || at.left < box.left || at.right > box.right))
+      list.current.scrollBy(at.left - box.left - 10, at.top - box.top - 10);
+  }, [selected, head]);
+  return (
+    <aside className="lesson-list" ref={list}>
+      <p className="lesson-list-head">{head}</p>
+      {entries.map(({ id, title, note, state }, i) => (
+        <button
+          key={id}
+          className={`${i === selected ? "active" : ""}${state ? ` answered ${state}` : ""}`}
+          aria-current={i === selected ? "true" : undefined}
+          onClick={() => onSelect(i)}
+        >
+          <b>{String(i + 1).padStart(2, "0")}</b>
+          <span lang="ja">
+            {title}
+            <small>{note}</small>
+          </span>
+          {state ? (
+            <i className="answered-mark" title={state === "correct" ? "已作答，全對" : "已作答，有錯"}>
+              {state === "correct" ? "✓" : "!"}
+            </i>
+          ) : null}
+        </button>
+      ))}
+    </aside>
+  );
+}
+
+/** One list entry per question, except that questions sharing a passage are one entry. */
+const practiceGroups = (items) => passageGroups(items.map((question, index) => ({ question, index })));
+
 /**
  * The 文字・語彙 and 文法 practice sets.
- *
- * A worksheet rather than the one-item-at-a-time layout reading and listening
- * use: these questions are short and self-contained, so scrolling a month's set
- * is faster than paging through it.
  *
  * Answers are deliberately not graded. Practice must not be a second route to
  * unlocking new material — that is what the daily rounds are for — so nothing
  * here touches cardProgress, and the answers live in page state only.
  */
-function PracticePanel({ items, answers, onAnswer, settings }) {
+function PracticePanel({ period, items, groups, selected, onSelect, answers, onAnswer, settings }) {
   if (!items.length) {
     return <Empty text="這個月份尚無練習題，請切換到其他月份。" />;
   }
@@ -1636,15 +1721,30 @@ function PracticePanel({ items, answers, onAnswer, settings }) {
   const correct = items.filter(
     (item) => answers[item.id] === item.answer,
   ).length;
+  const stateOf = ({ rows }) => {
+    if (rows.some(({ question }) => answers[question.id] === undefined)) return null;
+    return rows.every(({ question }) => answers[question.id] === question.answer) ? "correct" : "partial";
+  };
   return (
-    <div className="practice-list">
-      <p className="lesson-list-head">
-        共 {items.length} 題 · 已作答 {answered} · 答對 {correct}
-        <span className="practice-note">（練習不計入學習進度）</span>
-      </p>
-      {passageGroups(items.map((question, index) => ({ question, index }))).map((group) => (
+    <div className="media-layout one-line">
+      <LessonList
+        head={`${formatPeriod(period)} · 共 ${items.length} 題 · 已作答 ${answered} · 答對 ${correct}`}
+        entries={groups.map((entry) => {
+          const { question } = entry.rows[0];
+          return {
+            id: question.id,
+            title: (entry.passage || question.prompt).split("\n")[0],
+            note: question.type + (entry.rows.length > 1 ? ` · ${entry.rows.length} 題` : ""),
+            state: stateOf(entry),
+          };
+        })}
+        selected={selected}
+        onSelect={onSelect}
+      />
+      <div className="lesson-stack">
+      {groups.map((group, at) => (
+      <article key={group.rows[0].question.id} className="lesson media-workspace" id={`lesson-${at}`}>
         <PassageGroup
-          key={group.rows[0].question.id}
           passage={group.passage}
           // ★ and 【１】 blanks cannot be read aloud, and a 漢字読み sentence says its own answer.
           audio={
@@ -1678,7 +1778,7 @@ function PracticePanel({ items, answers, onAnswer, settings }) {
                       key={option}
                       className={optionState(optionIndex, chosen, item.answer)}
                       disabled={chosen !== undefined}
-                      onClick={() => onAnswer(item.id, optionIndex)}
+                      onClick={() => onAnswer(item, optionIndex, at)}
                     >
                       {optionIndex + 1}. {option}
                     </button>
@@ -1694,7 +1794,9 @@ function PracticePanel({ items, answers, onAnswer, settings }) {
             );
           })}
         </PassageGroup>
+      </article>
       ))}
+      </div>
     </div>
   );
 }
@@ -1731,6 +1833,7 @@ function MediaView({
   };
   const activePeriod = monthFor(type);
   const practiceItems = practiceSection ? itemsOf(type, activePeriod) : [];
+  const groups = practiceGroups(practiceItems);
   const list = practiceSection ? [] : itemsOf(type, activePeriod);
   // Answered means every question of the item has been answered: that is when
   // the item gets rated, and the rating says whether they were all correct.
@@ -1740,21 +1843,18 @@ function MediaView({
     return rating === "good" ? "correct" : "partial";
   };
   const answeredCount = list.filter((x) => answeredState(x)).length;
-  const rawSelected = Number(pageState.selected) || 0;
-  const selected = list.length
-    ? ((rawSelected % list.length) + list.length) % list.length
-    : 0;
-  const item = list[selected];
-  const transcript = Boolean(pageState.transcript);
+  // The question being read: the list marks it and the clock runs on it.
+  const count = practiceSection ? groups.length : list.length;
+  const selected = Math.max(0, Math.min(Number(pageState.selected) || 0, count - 1));
+  const openItem = list[selected];
+  const [replays, setReplays] = useState({});
   // Answers are keyed by question id, not item id: a 長文 carries three questions
   // and a 統合理解 conversation two, so one slot per item lost all but the first.
   // 再做一次 keeps its picks apart: only the first pass counts, or reading the
   // explanation and answering again would turn a miss into a perfect score.
-  const redo = pageState.redo?.id === item?.id ? pageState.redo : null;
-  const answers = redo ? redo.answers : pageState.answers || {};
-  const replays = Number(pageState.replays) || 0;
+  const redoOf = (item) => (pageState.redo?.id === item.id ? pageState.redo : null);
+  const answersOf = (item) => redoOf(item)?.answers || pageState.answers || {};
   const startedAt = pageState.startedAt ? Number(pageState.startedAt) : null;
-  const elapsedBase = Number(pageState.elapsed) || 0;
   const [clock, setClock] = useState(Date.now());
   useEffect(() => {
     if (!startedAt) return;
@@ -1768,38 +1868,79 @@ function MediaView({
       updatePage((current) => ({
         ...current,
         selected: 0,
-        answer: null,
-        transcript: false,
-        replays: 0,
       }));
       previousPeriod.current = activePeriod;
     }
   }, [activePeriod, updatePage]);
-  const elapsed =
-    elapsedBase +
-    (startedAt ? Math.max(0, Math.floor((clock - startedAt) / 1000)) : 0);
-  // The clock starts when the item opens and stops when it is left, so 字／分 counts
-  // reading time only; coming back to an unfinished item carries on from there.
-  const itemDone = item?.questions.every((q) => pageState.answers?.[q.id] !== undefined);
+  const elapsedOf = (item) =>
+    (Number(pageState.times?.[item.id]) || 0) +
+    (item === openItem && startedAt ? Math.max(0, Math.floor((clock - startedAt) / 1000)) : 0);
+  // The clock runs only on the item being read, so 字／分 counts reading time only;
+  // coming back to an unfinished item carries on from where it stopped.
+  const openId = openItem?.id;
+  const openDone = openItem?.questions.every((q) => pageState.answers?.[q.id] !== undefined);
   useEffect(() => {
-    if (!item?.id) return;
-    updatePage((current) =>
-      current.timedId === item.id
-        ? { ...current, startedAt: itemDone ? null : Date.now() }
-        : { ...current, timedId: item.id, elapsed: 0, startedAt: itemDone ? null : Date.now() },
-    );
+    if (!openId) return;
+    updatePage((current) => ({ ...current, startedAt: openDone ? null : Date.now() }));
     return () =>
       updatePage((current) =>
         current.startedAt
           ? {
               ...current,
-              elapsed: (Number(current.elapsed) || 0) + Math.floor((Date.now() - current.startedAt) / 1000),
+              times: {
+                ...current.times,
+                [openId]:
+                  (Number(current.times?.[openId]) || 0) +
+                  Math.floor((Date.now() - current.startedAt) / 1000),
+              },
               startedAt: null,
             }
           : current,
       );
-    // itemDone is read once on opening; answering freezes the clock itself.
-  }, [item?.id, updatePage]);
+    // openDone is read once on opening; answering freezes the clock itself.
+  }, [openId, updatePage]);
+  // Clicking the list or answering says which question is open; that holds until the
+  // reader scrolls away, because the last ones can never reach the top of the screen.
+  const heldAt = useRef(null);
+  const select = useCallback(
+    (next) => {
+      heldAt.current = window.scrollY;
+      updatePage((current) => (current.selected === next ? current : { ...current, selected: next }));
+    },
+    [updatePage],
+  );
+  const goToLesson = useCallback(
+    (next) => {
+      document.getElementById(`lesson-${next}`)?.scrollIntoView();
+      select(next);
+    },
+    [select],
+  );
+  const opensAtQuestion = useRef(pageState.scrollY === null);
+  const shown = useRef(selected);
+  shown.current = selected;
+  useEffect(() => {
+    const follow = () => {
+      if (heldAt.current !== null && Math.abs(window.scrollY - heldAt.current) < 100) return;
+      heldAt.current = null;
+      const lessons = [...document.querySelectorAll(".lesson")];
+      const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4;
+      const next = atEnd
+        ? lessons.length - 1
+        : Math.max(0, lessons.findLastIndex((x) => x.getBoundingClientRect().top < window.innerHeight * 0.4));
+      if (lessons.length && next !== shown.current)
+        updatePage((current) => ({ ...current, selected: next }));
+    };
+    if (!opensAtQuestion.current) follow();
+    window.addEventListener("scroll", follow, { passive: true });
+    return () => window.removeEventListener("scroll", follow);
+  }, [updatePage]);
+  // Opened from another page at one particular question (see goMedia).
+  useEffect(() => {
+    if (pageState.scrollY !== null) return;
+    const frame = requestAnimationFrame(() => goToLesson(shown.current));
+    return () => cancelAnimationFrame(frame);
+  }, [pageState.scrollY, goToLesson]);
   // Declared above the early returns: the section tabs live in the header, and
   // the practice branch returns before this point, which left the tab handlers
   // reaching a const that had not been initialised in that render.
@@ -1809,9 +1950,6 @@ function MediaView({
       ...current,
       type: nextType,
       selected: 0,
-      answer: null,
-      transcript: false,
-      replays: 0,
     }));
   };
 
@@ -1862,10 +2000,15 @@ function MediaView({
       <section>
         {header}
         <PracticePanel
+          period={activePeriod}
           items={practiceItems}
+          groups={groups}
+          selected={selected}
+          onSelect={goToLesson}
           answers={pageState.practiceAnswers || {}}
           settings={settings}
-          onAnswer={(id, choice) => {
+          onAnswer={({ id, answer }, choice, at) => {
+            select(at);
             updatePage((current) => ({
               ...current,
               practiceAnswers: {
@@ -1873,22 +2016,23 @@ function MediaView({
                 [id]: choice,
               },
             }));
-            if (choice !== practiceItems.find((x) => x.id === id).answer)
+            if (choice !== answer)
               void store.recordDrillAnswer(id, `practice-${activePeriod}`, false, choice);
           }}
         />
       </section>
     );
-  if (!item)
+  if (!openItem)
     return (
       <section>
         {header}
         <Empty text="這個月份尚無閱讀／聽力教材，請切換到其他月份。" />
       </section>
     );
-  const answerQuestion = (question, choice) => {
-    const nextAnswers = { ...answers, [question.id]: choice };
-    if (redo) {
+  const answerMedia = (item, at, question, choice) => {
+    select(at);
+    const nextAnswers = { ...answersOf(item), [question.id]: choice };
+    if (redoOf(item)) {
       updatePage((current) => ({ ...current, redo: { id: item.id, answers: nextAnswers } }));
       return;
     }
@@ -1910,79 +2054,51 @@ function MediaView({
     const chars =
       type === "reading" ? (item.content || "").replace(/\s+/g, "").length : 0;
     store.rate(item, allCorrect ? "good" : "hard", {
-      replays,
-      seconds: elapsed,
+      replays: replays[item.id] || 0,
+      seconds: elapsedOf(item),
       ...(chars ? { chars } : {}),
     });
     // Freeze the clock on the number that was recorded.
-    updatePage((current) => ({ ...current, elapsed, startedAt: null }));
+    if (item === openItem) stopClock(item);
   };
-  const goToMediaItem = (nextIndex) =>
+  const stopClock = (item) =>
     updatePage((current) => ({
       ...current,
-      selected: (nextIndex + list.length) % list.length,
-      transcript: false,
-      replays: 0,
+      times: { ...current.times, [item.id]: elapsedOf(item) },
+      startedAt: null,
     }));
-  const replay = (text) => {
+  const replay = (item, at, text) => {
+    select(at);
     speakJapanese(text, settings);
-    updatePage((current) => ({
-      ...current,
-      replays: (Number(current.replays) || 0) + 1,
-    }));
+    setReplays((current) => ({ ...current, [item.id]: (current[item.id] || 0) + 1 }));
   };
-  const toggleTimer = () =>
-    updatePage((current) =>
-      current.startedAt
-        ? { ...current, elapsed, startedAt: null }
-        : { ...current, startedAt: Date.now() },
-    );
+  const toggleTimer = (item, at) => {
+    if (item !== openItem) select(at); // opening it starts its clock
+    else if (startedAt) stopClock(item);
+    else updatePage((current) => ({ ...current, startedAt: Date.now() }));
+  };
   return (
     <section>
       {header}
       <div className="media-layout">
-        <aside className="lesson-list">
-          <p className="lesson-list-head">
-            {formatPeriod(activePeriod)} · 共 {list.length} 題 · 已作答{" "}
-            {answeredCount}
-          </p>
-          {list.map((x, i) => {
-            const answered = answeredState(x);
-            return (
-              <button
-                key={x.id}
-                className={`${i === selected ? "active" : ""}${
-                  answered ? ` answered ${answered}` : ""
-                }`}
-                onClick={() =>
-                  updatePage((current) => ({
-                    ...current,
-                    selected: i,
-                    transcript: false,
-                    replays: 0,
-                  }))
-                }
-              >
-                <b>{String(i + 1).padStart(2, "0")}</b>
-                <span lang="ja">
-                  {x.term}
-                  <small>
-                    {x.level} · {x.estimatedMinutes} 分鐘
-                  </small>
-                </span>
-                {answered ? (
-                  <i
-                    className="answered-mark"
-                    title={answered === "correct" ? "已作答，全對" : "已作答，有錯"}
-                  >
-                    {answered === "correct" ? "✓" : "!"}
-                  </i>
-                ) : null}
-              </button>
-            );
-          })}
-        </aside>
-        <article className="media-workspace">
+        <LessonList
+          head={`${formatPeriod(activePeriod)} · 共 ${list.length} 題 · 已作答 ${answeredCount}`}
+          entries={list.map((x) => ({
+            id: x.id,
+            title: x.term,
+            note: `${x.level} · ${x.estimatedMinutes} 分鐘`,
+            state: answeredState(x),
+          }))}
+          selected={selected}
+          onSelect={goToLesson}
+        />
+        <div className="lesson-stack">
+        {list.map((item, at) => {
+          const answers = answersOf(item);
+          const elapsed = elapsedOf(item);
+          const transcript = Boolean(pageState.transcripts?.[item.id]);
+          return (
+        <article key={item.id} className="lesson media-workspace" id={`lesson-${at}`}>
           <div className="media-head">
             <div>
               <div className="news-meta">
@@ -2007,8 +2123,8 @@ function MediaView({
             <div className="timer">
               {String(Math.floor(elapsed / 60)).padStart(2, "0")}:
               {String(elapsed % 60).padStart(2, "0")}
-              <button onClick={toggleTimer}>
-                {startedAt ? "暫停" : "計時"}
+              <button onClick={() => toggleTimer(item, at)}>
+                {item === openItem && startedAt ? "暫停" : "計時"}
               </button>
             </div>
           </div>
@@ -2030,14 +2146,14 @@ function MediaView({
             <div className="listening-player">
               <button
                 className="play-big"
-                onClick={() => replay(item.audioText)}
+                onClick={() => replay(item, at, item.audioText)}
               >
                 ▶
               </button>
               <div>
                 <strong>完整播放</strong>
                 <p>
-                  速度 {settings.rate}× · 已重播 {replays} 次
+                  速度 {settings.rate}× · 已重播 {replays[item.id] || 0} 次
                 </p>
               </div>
               <button onClick={stopSpeech}>停止</button>
@@ -2045,7 +2161,7 @@ function MediaView({
                 <summary>逐句重播（{item.lines.length} 句）</summary>
                 <div className="line-buttons">
                   {item.lines.map((line, i) => (
-                    <button key={i} onClick={() => replay(line)}>
+                    <button key={i} onClick={() => replay(item, at, line)}>
                       第 {i + 1} 句 ▶
                     </button>
                   ))}
@@ -2056,7 +2172,7 @@ function MediaView({
                 onClick={() =>
                   updatePage((current) => ({
                     ...current,
-                    transcript: !current.transcript,
+                    transcripts: { ...current.transcripts, [item.id]: !current.transcripts?.[item.id] },
                   }))
                 }
               >
@@ -2089,7 +2205,7 @@ function MediaView({
                         key={option}
                         className={optionState(i, answer, question.answer)}
                         disabled={answer !== null}
-                        onClick={() => answerQuestion(question, i)}
+                        onClick={() => answerMedia(item, at, question, i)}
                       >
                         {heardOnly ? i + 1 : `${i + 1}. ${option}`}
                       </button>
@@ -2152,26 +2268,10 @@ function MediaView({
             </div>
           )}
           </div>
-          <div className="media-nav-actions" aria-label="閱讀聽力上下題">
-            <button
-              type="button"
-              disabled={list.length <= 1}
-              onClick={() => goToMediaItem(selected - 1)}
-            >
-              ← 上一題
-            </button>
-            <span>
-              {selected + 1} / {list.length}
-            </span>
-            <button
-              type="button"
-              disabled={list.length <= 1}
-              onClick={() => goToMediaItem(selected + 1)}
-            >
-              下一題 →
-            </button>
-          </div>
         </article>
+          );
+        })}
+        </div>
       </div>
     </section>
   );
@@ -2244,7 +2344,11 @@ function ExamAnswerCard({
         )}
       </div>
       <div className="answer-card-grid">
-        {questions.map((question, index) => {
+        {examPages({ questions }).map(({ section, rows }) => (
+          <div key={rows[0].index} className="answer-card-section">
+            <b>{section}</b>
+            <div>
+        {rows.map(({ question, index }) => {
           const hasAnswer = answers[index] !== undefined;
           const correct = answers[index] === question.answer;
           const status =
@@ -2256,12 +2360,7 @@ function ExamAnswerCard({
                 ? "answered"
                 : "unanswered";
           const onPage = page?.rows.some((row) => row.index === index);
-          return [
-            question.section !== questions[index - 1]?.section && (
-              <b key={question.section} className="answer-card-section">
-                {question.section}
-              </b>
-            ),
+          return (
             <button
               key={question.id}
               type="button"
@@ -2279,9 +2378,12 @@ function ExamAnswerCard({
               }`}
             >
               {index + 1}
-            </button>,
-          ];
+            </button>
+          );
         })}
+            </div>
+          </div>
+        ))}
       </div>
       <div className="answer-card-legend">
         {mode === "review" ? (
@@ -2487,8 +2589,9 @@ function MockView({
   useEffect(() => {
     for (const button of document.querySelectorAll(".answer-card-grid .current")) {
       const at = button.getBoundingClientRect();
-      const box = button.parentElement.getBoundingClientRect();
-      button.parentElement.scrollBy(
+      const grid = button.closest(".answer-card-grid");
+      const box = grid.getBoundingClientRect();
+      grid.scrollBy(
         at.left - box.left - box.width / 2,
         at.top - box.top - box.height / 2,
       );
@@ -3957,7 +4060,7 @@ export default function App() {
       ...current,
       type,
       selected,
-      transcript: false,
+      scrollY: selected ? null : 0, // null: 分科練習 scrolls to that question itself
     }));
     setView("media");
   }
@@ -3970,11 +4073,13 @@ export default function App() {
       same.find((row) => answered.practiceAnswers[row.question.id] === undefined) || same[0] || open.at(-1);
     const tab = PRACTICE_TABS[section];
     setViewPeriod(target.unlockPeriod);
-    // The other two tabs list the whole month on one page, so there is nothing to select.
-    const month = ["reading", "listening"].includes(tab)
-      ? data[tab].filter((item) => item.unlockPeriod === target.unlockPeriod)
-      : [];
-    goMedia(tab, Math.max(0, month.findIndex((item) => item.questions.some((q) => q.id === target.question.id))));
+    const inMonth = (item) => item.unlockPeriod === target.unlockPeriod;
+    const entries = ["reading", "listening"].includes(tab)
+      ? data[tab].filter(inMonth).map((item) => item.questions)
+      : practiceGroups(data.practice.filter((item) => item.section === section && inMonth(item))).map(
+          (group) => group.rows.map((row) => row.question),
+        );
+    goMedia(tab, Math.max(0, entries.findIndex((questions) => questions.some((q) => q.id === target.question.id))));
   }
   useEffect(() => {
     loadStudyData()
@@ -4010,7 +4115,7 @@ export default function App() {
       });
   }, [settings, settingsReady]);
   useEffect(() => {
-    if (!sessionReady) return;
+    if (!sessionReady || session.pages[view]?.scrollY === null) return;
     const frame = requestAnimationFrame(() =>
       window.scrollTo(0, Number(session.pages[view]?.scrollY) || 0),
     );
