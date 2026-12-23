@@ -306,7 +306,7 @@ function StudyQuizPanel({
   // long study session on a laptop far less tedious than reaching for the mouse.
   useEffect(() => {
     const onKey = (event) => {
-      if (event.target.matches?.("input, textarea")) return;
+      if (event.target.matches?.("input, textarea, select")) return;
       if (!answer && /^[1-4]$/.test(event.key)) {
         const index = Number(event.key) - 1;
         if (index < (question?.options.length || 0)) {
@@ -316,6 +316,8 @@ function StudyQuizPanel({
         return;
       }
       if (answer && (event.key === "Enter" || event.key === " ")) {
+        // A focused link or button keeps its own Enter; an answered option is disabled.
+        if (event.target.closest?.("a, summary, button:enabled")) return;
         event.preventDefault();
         advance();
       }
@@ -1401,9 +1403,11 @@ function LibraryView({
           value={query}
           onChange={(e) => updateLibraryFilter({ query: e.target.value })}
           placeholder="搜尋單字、讀音或中文意思"
+          aria-label="搜尋教材"
         />
         <select
           value={type}
+          aria-label="教材類別"
           onChange={(e) => updateLibraryFilter({ type: e.target.value, period: "all" })}
         >
           <option value="vocabulary">單字</option>
@@ -2137,6 +2141,7 @@ function MediaView({
                     },
                   }))
                 }
+                aria-label="摘要"
                 placeholder={item.summaryPromptZh || "用 2–3 句寫下摘要…"}
               />
             </div>
@@ -2458,9 +2463,13 @@ function MockView({
   const pageIndex = Math.min(Number(pageState.examPage) || 0, Math.max(0, pages.length - 1));
   const page = pages[pageIndex];
   // The answer card follows the reader: the question under the sticky bar is the current one.
+  // A jump near the page end cannot reach that bar, so the jump holds until the reader scrolls away.
+  const jumpedTo = useRef(null);
   useEffect(() => {
     if (!page) return;
     const follow = () => {
+      if (jumpedTo.current !== null && Math.abs(window.scrollY - jumpedTo.current) < 100) return;
+      jumpedTo.current = null;
       const passed = page.rows.filter(
         ({ index }) => questionAnchor(index)?.getBoundingClientRect().top < 200,
       );
@@ -2491,6 +2500,7 @@ function MockView({
     });
     // Not smooth: the page changing height underneath cancels a smooth scroll part-way.
     questionAnchor(index)?.scrollIntoView({ block: "start" });
+    jumpedTo.current = window.scrollY;
   }
   function turnPage(next) {
     flushSync(() => {
@@ -3149,13 +3159,13 @@ function AssessmentStatsCard({ assessments, results }) {
       </div>
     );
   const mockText = {
-    up: `模考平均由 ${stats.mocks.earlier} 分進步到 ${stats.mocks.later} 分`,
-    down: `模考平均由 ${stats.mocks.earlier} 分退到 ${stats.mocks.later} 分`,
-    flat: `模考平均維持在 ${stats.mocks.later} 分左右`,
+    up: `自編模考平均由 ${stats.mocks.earlier} 分進步到 ${stats.mocks.later} 分`,
+    down: `自編模考平均由 ${stats.mocks.earlier} 分退到 ${stats.mocks.later} 分`,
+    flat: `自編模考平均維持在 ${stats.mocks.later} 分左右`,
     unknown:
       stats.mocks.papers.length
-        ? `模考已作答 ${stats.mocks.papers.length} 回，滿三回才看趨勢`
-        : "尚未作答模考",
+        ? `自編模考已作答 ${stats.mocks.papers.length} 回，滿三回才看趨勢`
+        : "自編模考尚未作答",
   }[stats.mocks.direction];
   return (
     <div className="data-card exam-stats">
@@ -3680,6 +3690,7 @@ function SettingsView({
             速度 <output>{settings.rate}×</output>
             <input
               type="range"
+              aria-label="語音速度"
               min="0.6"
               max="1.3"
               step="0.05"
