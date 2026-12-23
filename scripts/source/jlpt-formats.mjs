@@ -21,7 +21,7 @@ export const MEDIA_FORMATS = {
  * The whole paper, every 大問 in order — what a 全題型模考 has to contain.
  *
  * Which 大問 exist, and the `chars` each 読解 passage aims for, are from the official
- * 「大問のねらい」 for N3 and N2 and the 試験科目と問題の構成 table (2025 edition, no
+ * 「大問のねらい」 for N3 and N2 (N3 短文 is 150〜200字 there, so its middle) and the 試験科目と問題の構成 table (2025 edition, no
  * change announced since). The counts are counted off the official 公式問題集 第二集
  * (2018), which says it holds about as many questions as a real sitting; the test
  * makers note that a given sitting can differ by a question or two.
@@ -39,7 +39,7 @@ export const FULL_PAPER = {
     { key: "bunpou", section: "文法", type: "文法形式の判断", count: 13, instruction: "（　）に入れるのに最もよいものを、一つ選びなさい。" },
     { key: "kumitate", section: "文法", type: "文の組み立て", count: 5, instruction: "★ に入る最もよいものを、一つ選びなさい。" },
     { key: "bunshou", section: "文法", type: "文章の文法", count: 5, instruction: "文章全体の内容を考えて、【　】の中に入る最もよいものを、一つ選びなさい。" },
-    { key: "tanbun", section: "読解", type: "内容理解（短文）", count: 4, chars: 200, instruction: "次の文章を読んで、質問に答えなさい。" },
+    { key: "tanbun", section: "読解", type: "内容理解（短文）", count: 4, chars: 175, instruction: "次の文章を読んで、質問に答えなさい。" },
     { key: "chuubun", section: "読解", type: "内容理解（中文）", count: 6, chars: 350, instruction: "次の文章を読んで、質問に答えなさい。" },
     { key: "choubun", section: "読解", type: "内容理解（長文）", count: 4, chars: 550, instruction: "次の文章を読んで、質問に答えなさい。" },
     { key: "jouhou", section: "読解", type: "情報検索", count: 2, chars: 600, instruction: "次の案内を見て、質問に答えなさい。" },

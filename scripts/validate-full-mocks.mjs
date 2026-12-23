@@ -74,11 +74,27 @@ function runsOf(questions) {
   return runs;
 }
 
-// Leaflets are tables, hence the slack.
+// The official book's own passages run from 88% to 121% of the length they aim for.
 function checkLength(passage, part, at) {
   const n = passage.replace(/\s/g, "").length;
-  assert.ok(n > part.chars * 0.75 && n < part.chars * 1.35, `${at} ${n} 字，目標 ${part.chars}`);
+  assert.ok(n > part.chars * 0.85 && n < part.chars * 1.3, `${at} ${n} 字，目標 ${part.chars}`);
   return n;
+}
+
+// Characters of a whole script, choices included where they are read out: shortest
+// allowed, longest allowed, and the average in the 公式問題集 第二集 scripts. The
+// shortest is the shortest official item, give or take a few characters.
+const spoken = {
+  N3: { kadai: [280, 430, 331], point: [255, 500, 372], gaiyou: [295, 380, 320], hatsuwa: [60, 110, 80], sokuji: [58, 100, 78] },
+  N2: { kadai: [415, 540, 453], point: [313, 460, 395], gaiyou: [299, 420, 342], sokuji: [70, 110, 84], tougouListening: [615, 720, 646] },
+};
+// `scripts` is every script of one 大問 as [id, text without line breaks].
+function checkSpoken(level, key, scripts, label) {
+  const [low, high, average] = spoken[level][key];
+  for (const [at, { length: n }] of scripts)
+    assert.ok(n >= low && n <= high, `${at} 聽力稿 ${n} 字，應為 ${low}–${high}`);
+  const mean = scripts.reduce((sum, [, text]) => sum + text.length, 0) / scripts.length;
+  assert.ok(mean >= average * 0.9, `${label} ${level} ${key} 平均 ${Math.round(mean)} 字，官方 ${average}`);
 }
 
 for (const paper of papers) {
@@ -120,6 +136,13 @@ for (const paper of papers) {
   const lengths = {};
   for (const part of spec.filter((row) => row.chars))
     lengths[part.key] = authored[part.key].map(({ passage }) => checkLength(passage, part, `${paper.id} ${part.key}`));
+  for (const part of spec.filter((row) => row.section === "聴解"))
+    checkSpoken(
+      paper.level,
+      part.key,
+      paper.questions.filter((q) => q.section === "聴解" && q.type === part.type).map((q) => [q.id, q.audioText.replaceAll("\n", "")]),
+      paper.id,
+    );
   checkPositions(positions, paper.id);
   summary[paper.id] = { questions: paper.questionCount, positions, lengths };
 }
@@ -168,12 +191,7 @@ for (const paper of papers) {
 // of questions and choices the real paper gives them.
 {
   const perText = { chuubun: 3, choubun: 4, tougou: 2, shuchou: 3, jouhou: 2 };
-  // Characters of a whole script, choices included where they are read out: the
-  // 公式問題集 第二集 scripts, with a little room either side.
-  const spoken = {
-    N3: { kadai: [240, 400], point: [235, 500], gaiyou: [270, 380], hatsuwa: [45, 110], sokuji: [40, 100] },
-    N2: { kadai: [310, 540], point: [300, 460], gaiyou: [290, 420], sokuji: [45, 110], tougouListening: [400, 680] },
-  };
+  const scripts = {};
   const positions = {};
   const longest = {};
   for (const pack of packs)
@@ -185,9 +203,7 @@ for (const paper of papers) {
         checkLength(item.content, part, at);
         assert.equal(item.questions.length, perText[part.key] || 1, `${at} 每篇題數`);
       } else {
-        const n = item.lines.join("").length;
-        const [low, high] = spoken[item.level][part.key];
-        assert.ok(n >= low && n <= high, `${at} 聽力稿 ${n} 字，應為 ${low}–${high}`);
+        ((scripts[item.level] ||= {})[part.key] ||= []).push([at, item.lines.join("")]);
         // 統合理解 is either one question that is only heard, or two with printed choices.
         assert.equal(item.questions.length, part.key === "tougouListening" && !item.heard ? 2 : 1, `${at} 題數`);
         if (part.heard) assert.equal(item.heard, true, at);
@@ -206,6 +222,8 @@ for (const paper of papers) {
         if (question.options[question.answer].length > Math.max(...others)) tally.longest += 1;
       }
     }
+  for (const [level, byKey] of Object.entries(scripts))
+    for (const [key, list] of Object.entries(byKey)) checkSpoken(level, key, list, "每月練習");
   checkPositions(positions, "閱讀聽力");
   for (const [category, { longest: n, total }] of Object.entries(longest))
     assert.ok(n / total <= 0.4, `${category} 正解常是最長的選項 ${n}/${total}`);
