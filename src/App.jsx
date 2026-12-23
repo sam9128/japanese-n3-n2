@@ -4114,6 +4114,21 @@ export default function App() {
         value: settings,
       });
   }, [settings, settingsReady]);
+  // The phone's back gesture: every page sits one step above 今日學習, so going back
+  // returns there first and only leaves the app from there.
+  useEffect(() => {
+    if (!sessionReady) return;
+    window.history.scrollRestoration = "manual"; // each page restores its own below
+    const above = Boolean(window.history.state?.aboveHome);
+    if (view === "today") {
+      if (above) window.history.back();
+      return;
+    }
+    if (!above) window.history.pushState({ aboveHome: true }, "");
+    const goHome = () => setView("today");
+    window.addEventListener("popstate", goHome);
+    return () => window.removeEventListener("popstate", goHome);
+  }, [sessionReady, view, setView]);
   useEffect(() => {
     if (!sessionReady || session.pages[view]?.scrollY === null) return;
     const frame = requestAnimationFrame(() =>
