@@ -362,6 +362,7 @@ a {
 }
 /* Four sections instead of two, so the tabs wrap on a phone rather than squeeze. */
 .segmented.four-up {
+  display: flex;
   flex-wrap: wrap;
 }
 .segmented.four-up button {
@@ -418,24 +419,6 @@ a {
   padding: 2px 7px;
   margin-right: 8px;
   vertical-align: middle;
-}
-/* 概要理解 and 統合理解 withhold the question until the learner has listened. */
-.question-hidden {
-  text-align: center;
-}
-.question-hidden p {
-  color: #68736a;
-  line-height: 1.9;
-  margin: 0 0 14px;
-}
-.question-hidden button {
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fff;
-  color: var(--green);
-  padding: 10px 20px;
-  font: inherit;
-  cursor: pointer;
 }
 .today-ring {
   border: 1px solid var(--line);

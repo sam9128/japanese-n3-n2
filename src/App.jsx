@@ -1676,7 +1676,7 @@ function PracticePanel({ items, answers, onAnswer, settings }) {
                   disabled={chosen !== undefined}
                   onClick={() => onAnswer(item.id, optionIndex)}
                 >
-                  {String.fromCharCode(65 + optionIndex)}. {option}
+                  {optionIndex + 1}. {option}
                 </button>
               );
             })}
@@ -1828,7 +1828,7 @@ function MediaView({
       <PageTitle
         eyebrow="PRACTICE"
         title="分科練習"
-        text="依日檢四個科目分開練習；文字・語彙與文法為隨堂練習，不計入學習進度。"
+        text="大問、級別、選項數與篇幅依日檢正式考試；文字・語彙與文法每月各是一份正式考卷的題數，不計入學習進度。"
       />
       <PeriodPicker
         viewPeriod={activePeriod}
@@ -1866,16 +1866,6 @@ function MediaView({
         <Empty text="這個月份尚無閱讀／聽力教材，請切換到其他月份。" />
       </section>
     );
-  // 概要理解 and 統合理解 print no question in advance in the real exam — you
-  // listen first, then find out what was asked. Showing the stem up front would
-  // remove the skill the 大問 exists to test.
-  const questionsHidden =
-    item.revealQuestionFirst === false && !pageState.revealed?.[item.id];
-  const revealQuestions = () =>
-    updatePage((current) => ({
-      ...current,
-      revealed: { ...(current.revealed || {}), [item.id]: true },
-    }));
   const answerQuestion = (question, choice) => {
     const nextAnswers = { ...answers, [question.id]: choice };
     updatePage((current) => ({
@@ -1953,7 +1943,7 @@ function MediaView({
                 <span>
                   {x.term}
                   <small>
-                    {x.estimatedMinutes} 分鐘 · 難度 {x.difficulty}
+                    {x.level} · {x.estimatedMinutes} 分鐘
                   </small>
                 </span>
                 {answered ? (
@@ -2001,7 +1991,7 @@ function MediaView({
           {type === "reading" ? (
             <div className="reading-copy">
               <article
-                className={`news-article${item.infoRows ? " info-table" : ""}`}
+                className={`news-article${item.jlptFormat === "jouhou" ? " info-table" : ""}`}
               >
                 {item.content.split("\n").map((p, i) => (
                   <p key={i}>{p}</p>
@@ -2076,56 +2066,45 @@ function MediaView({
               )}
             </div>
           )}
-          {questionsHidden ? (
-            <div className="question question-hidden">
-              <p>
-                這是「{item.jlptType}」，正式考試不會事先給題目。
-                請先聽完，再看問題。
-              </p>
-              <button type="button" onClick={revealQuestions}>
-                聽完了，顯示問題
-              </button>
-            </div>
-          ) : (
-            item.questions.map((question, qi) => {
-              const answer = answers[question.id] ?? null;
-              return (
-                <div className="question" key={question.id}>
-                  <h3>
-                    {item.questions.length > 1 && (
-                      <span className="question-number">問{qi + 1}</span>
-                    )}
-                    {question.prompt}
-                  </h3>
-                  {question.options.map((option, i) => (
-                    <button
-                      key={option}
-                      className={
-                        answer === i
-                          ? i === question.answer
-                            ? "correct"
-                            : "wrong"
-                          : ""
-                      }
-                      onClick={() => answerQuestion(question, i)}
-                    >
-                      {String.fromCharCode(65 + i)}. {option}
-                    </button>
-                  ))}
-                  {answer !== null && (
-                    <p className="explanation">
-                      {answer === question.answer
-                        ? "答對了。"
-                        : type === "reading"
-                          ? "再讀一次關鍵句。"
-                          : "再聽一次關鍵句。"}{" "}
-                      {question.explanation}
-                    </p>
+          {item.questions.map((question, qi) => {
+            const answer = answers[question.id] ?? null;
+            const heardOnly = item.heard && answer === null;
+            return (
+              <div className="question" key={question.id}>
+                <h3>
+                  {item.questions.length > 1 && (
+                    <span className="question-number">問{qi + 1}</span>
                   )}
-                </div>
-              );
-            })
-          )}
+                  {heardOnly ? HEARD_ONLY : question.prompt}
+                </h3>
+                {question.options.map((option, i) => (
+                  <button
+                    key={option}
+                    className={
+                      answer === i
+                        ? i === question.answer
+                          ? "correct"
+                          : "wrong"
+                        : ""
+                    }
+                    onClick={() => answerQuestion(question, i)}
+                  >
+                    {heardOnly ? i + 1 : `${i + 1}. ${option}`}
+                  </button>
+                ))}
+                {answer !== null && (
+                  <p className="explanation">
+                    {answer === question.answer
+                      ? "答對了。"
+                      : type === "reading"
+                        ? "再讀一次關鍵句。"
+                        : "再聽一次關鍵句。"}{" "}
+                    {question.explanation}
+                  </p>
+                )}
+              </div>
+            );
+          })}
           <div className="media-nav-actions" aria-label="閱讀聽力上下題">
             <button
               type="button"

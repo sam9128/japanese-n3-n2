@@ -1,239 +1,104 @@
-// Turn the authored reading and listening kernels into study items.
-//
-// Kept out of generate-content.mjs because the two jobs are different: this
-// module knows about JLPT 大問, that one knows about the app's item shape and the
-// twelve-month release schedule.
-//
-// Randomisation is seeded. The learner should not be able to predict that every
-// fourth passage is a notice, but CI has to produce byte-identical content on
-// every run, so Math.random is never used here.
-import {
-  READING_FORMATS,
-  LISTENING_FORMATS,
-  READING_STEMS,
-  LISTENING_STEMS,
-  readingFormatFor,
-  listeningFormatFor,
-} from "./jlpt-formats.mjs";
-import { readingKernels, passageText } from "./reading/index.mjs";
-import {
-  listeningKernels,
-  scriptLines,
-  kernelQuestions,
-} from "./listening/index.mjs";
+// The 読解 and 聴解 practice items, from the hand-written material in media/.
+import { flatten, optionLines, placeAnswer } from "./build-full-mocks.mjs";
+import { FULL_PAPER, MEDIA_FORMATS } from "./jlpt-formats.mjs";
+import { n3Reading } from "./media/reading-n3.mjs";
+import { n2Reading } from "./media/reading-n2.mjs";
+import { n3Listening } from "./media/listening-n3.mjs";
+import { n2Listening } from "./media/listening-n2.mjs";
 
-// mulberry32: small, fast, and stable across Node versions — which matters more
-// here than statistical quality, because the output is committed content.
-function seeded(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+// Months in order, and inside a month the 大問 in the order the paper asks them.
+function paperOrder(level, items) {
+  const order = FULL_PAPER[level].map((part) => part.key);
+  return items
+    .map((item) => ({ ...item, level }))
+    .sort((a, b) => a.period.localeCompare(b.period) || order.indexOf(a.key) - order.indexOf(b.key));
 }
 
-function shuffle(list, random) {
-  const next = [...list];
-  for (let i = next.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(random() * (i + 1));
-    [next[i], next[j]] = [next[j], next[i]];
-  }
-  return next;
+// Choices that only name a number or a letter (一番〜四番, Ａ〜Ｄ) are printed in that
+// order on the real paper; scrambled, 「3. 四番」 would only invite a slip.
+const ORDER = [..."一二三四五六七八ＡＢＣＤ"];
+function inOrder({ options, answer }) {
+  const listed = options.every((o) => ORDER.includes(o[0]) && o.slice(1) === options[0].slice(1));
+  if (!listed) return { options, answer };
+  const sorted = [...options].sort((x, y) => ORDER.indexOf(x[0]) - ORDER.indexOf(y[0]));
+  return { options: sorted, answer: sorted.indexOf(options[answer]) };
 }
 
-function placeOptions(correct, wrong, random) {
-  const options = shuffle([correct, ...wrong], random);
-  return { options, answer: options.indexOf(correct) };
-}
-
-// A stem from the bank for this aspect, varied by seed. Authored prompts win:
-// 情報検索 and ポイント理解 questions name a specific person or condition that a
-// generic stem cannot carry.
-function stemFor(bank, key, authored, random) {
-  if (authored) return authored;
-  const choices = bank[key];
-  if (!choices?.length) throw new Error(`no stem bank for aspect: ${key}`);
-  return choices[Math.floor(random() * choices.length)];
-}
-
-/**
- * Interleave the formats so every 大問 is spread across the whole year.
- *
- * The release schedule slices this order into twelve months, so the order is the
- * distribution. Drawing greedily from whichever group had the most left put all
- * 24 課題理解 and 24 ポイント理解 first, which meant months 1–2 contained only two
- * of the six 大問 — the learner would have met nothing but five-line dialogues
- * for eight weeks, which is the complaint this rebuild exists to fix.
- *
- * Each item instead takes a fractional position within its own group, and the
- * whole set is sorted by that, so a group of 16 and a group of 24 both cover the
- * full range evenly.
- *
- * `lateOnly` formats are the N2-only 大問 (主張理解, 統合理解). They are held to
- * the back half so the N3-first half of the year is not asked to do them.
- */
-function interleave(groups, random, lateOnly = new Set()) {
-  const placed = groups.flatMap(({ key, items }) => {
-    const shuffled = shuffle(items, random);
-    const span = lateOnly.has(key) ? [0.5, 1] : [0, 1];
-    const width = span[1] - span[0];
-    return shuffled.map((item, i) => ({
-      item: { ...item, format: key },
-      // Tiny seeded jitter breaks ties between groups whose positions coincide,
-      // so two formats of equal size do not always land in the same order.
-      at: span[0] + (width * (i + 0.5)) / shuffled.length + random() * 1e-6,
+function buildItems(category, items) {
+  let asked = 0;
+  return items.map(({ id, level, period, key, theme, title, genre, source, ...rest }, index) => {
+    const part = FULL_PAPER[level].find((row) => row.key === key);
+    const { labelZh, minutes, hintZh } = MEDIA_FORMATS[key];
+    const flat = flatten(key, source);
+    const heard = flat[0].heard ?? Boolean(part.heard);
+    // "-p", not the old "-q": an answer saved against a replaced question must not
+    // show up on the one that took its place.
+    const questions = flat.map((item, i) => ({
+      id: `${id}-p${i + 1}`,
+      jlptType: part.type,
+      prompt: item.prompt,
+      ...inOrder(placeAnswer(item, asked++)),
+      explanation: item.zh,
     }));
-  });
-  return placed.sort((a, b) => a.at - b.at).map((entry) => entry.item);
-}
-
-// The N3 sitting is 115/12/06 and all five N3 mocks open in 115/11, so every N3 item
-// has to be released by 115/11 — five months, not six. 115/12 is the sitting month and
-// nothing new arrives in it, the same way 115/11 and 115/12 hold no new cards. The
-// split between the halves is set a little past halfway because the N3 half has to
-// supply more exam questions: five N3 mocks against two N2 ones.
-const HALF_YEAR = 6; // where the N2 half begins
-const N3_MEDIA_MONTHS = 5; // 115-07..115-11
-const N2_MEDIA_MONTHS = 6; // 116-01..116-06
-const READING_N3_ITEMS = 28;
-// 72 of the 124 listening items. The N3 half must supply 70 exam questions
-// (six monthly checks at five, five mocks at eight) and every item in it carries
-// one question; the N2 half needs 56 and gets 52 items plus the eight
-// two-question 統合理解, so both sides keep a little slack.
-const LISTENING_N3_ITEMS = 72;
-
-// Release month within the half of the year this item belongs to.
-function halfYearPeriod(periods, index, n3Count, total) {
-  const isN3 = index < n3Count;
-  const offset = isN3 ? 0 : HALF_YEAR;
-  const months = isN3 ? N3_MEDIA_MONTHS : N2_MEDIA_MONTHS;
-  const within = isN3 ? index : index - n3Count;
-  const size = isN3 ? n3Count : total - n3Count;
-  return periods[offset + Math.min(months - 1, Math.floor((within * months) / size))];
-}
-
-const SIGURE_READING = "https://www.sigure.tw/quiz/reading/medium/";
-
-export function buildReading(periods, spreadPeriod) {
-  const random = seeded(20260805);
-  const ordered = interleave(
-    READING_FORMATS.map((f) => ({
-      key: f.key,
-      items: readingKernels.filter((k) => k.format === f.key),
-    })),
-    random,
-    new Set(["shuchou", "tougou"]),
-  );
-
-  return ordered.map((kernel, index) => {
-    const format = readingFormatFor(kernel.format);
-    const id = `reading-${String(index + 1).padStart(2, "0")}`;
-    const content = passageText(kernel);
-    // Level and release month are decided together. Spreading evenly across all
-    // twelve months while calling the first half N3 meant N3 passages were still
-    // being released in 116-02 — months after the N3 sitting in 115/12 and after
-    // the five N3 mocks, which then had too little N3 material to draw on.
-    const level = index < READING_N3_ITEMS ? "N3" : "N2";
-
-    const questions = kernel.questions.map((q, qi) => ({
-      id: `${id}-q${qi + 1}`,
-      jlptType: format.jlpt,
-      aspect: q.aspect,
-      prompt: stemFor(READING_STEMS, q.aspect, q.prompt, random),
-      ...placeOptions(q.correct, q.wrong, random),
-      explanation: q.zh,
-      evidence: q.evidence,
-    }));
-
+    // 統合理解 asks two questions about one talk: play the talk once, then both.
+    const lines = flat[0].script && [
+      ...flat[0].script,
+      ...flat.slice(1).map((item) => item.prompt),
+      ...(heard ? optionLines(questions[0].options) : []),
+    ];
     return {
       id,
       level,
-      category: "reading",
-      jlptFormat: kernel.format,
-      jlptType: format.jlpt,
-      formatLabelZh: format.labelZh,
-      term: `${format.labelZh}｜${kernel.title}`,
-      reading: kernel.genre,
-      meaningZh: format.hintZh,
-      audioText: "",
-      unlockPeriod: halfYearPeriod(periods, index, READING_N3_ITEMS, ordered.length),
-      tags: [kernel.theme, kernel.themeZh, kernel.genre, format.jlpt],
-      sourceRefs: ["self-authored", SIGURE_READING],
+      category,
+      jlptFormat: key,
+      jlptType: part.type,
+      formatLabelZh: labelZh,
+      term: `${labelZh}｜${title || theme}`,
+      reading: genre || part.type,
+      meaningZh: hintZh,
+      audioText: lines ? lines.join("\n") : "",
+      unlockPeriod: period,
+      tags: [theme, part.type],
+      license: "CC BY 4.0 — 本計畫自編",
+      estimatedMinutes: minutes,
+      dateline: `${part.type}・第 ${String(index + 1).padStart(2, "0")} 題`,
+      ...(heard ? { heard } : {}),
+      ...(lines ? { lines } : {}),
+      questions,
+      ...rest,
+    };
+  });
+}
+
+export function buildReading() {
+  const items = [...paperOrder("N3", n3Reading), ...paperOrder("N2", n2Reading)];
+  return buildItems(
+    "reading",
+    items.map(({ passage, questions, ...item }) => ({
+      ...item,
+      source: [{ passage, questions }],
+      sourceRefs: ["self-authored", "https://www.sigure.tw/quiz/reading/medium/"],
       sourceNoteZh:
-        "題型與大問結構參考日本語能力試驗公開題型說明；本文、標題、選項與解析均為本計畫自編，並非考古題或任何網站文章轉載。",
-      license: "CC BY 4.0 — 本計畫自編",
-      estimatedMinutes: format.minutes,
-      difficulty: 1 + (index % 5),
-      headline: kernel.title,
-      dateline: `${format.jlpt}・第 ${String(index + 1).padStart(2, "0")} 題`,
-      summaryPromptZh: format.hintZh,
-      // 統合理解 keeps its two texts separate so the UI can label them A and B.
-      pairedTexts: kernel.textA ? { a: kernel.textA, b: kernel.textB } : null,
-      infoRows: kernel.rows || null,
-      content,
-      questions,
-    };
-  });
+        "題型、篇幅與每篇題數依日本語能力試驗公開的大問說明；本文、標題、選項與解析均為本計畫自編，並非考古題或任何網站文章轉載。",
+      headline: item.title,
+      summaryPromptZh: MEDIA_FORMATS[item.key].hintZh,
+      content: passage,
+    })),
+  );
 }
 
-export function buildListening(periods, spreadPeriod) {
-  const random = seeded(20260806);
-  const ordered = interleave(
-    LISTENING_FORMATS.map((f) => ({
-      key: f.key,
-      items: listeningKernels.filter((k) => k.format === f.key),
-    })),
-    random,
-    new Set(["tougou"]),
-  );
-
-  return ordered.map((kernel, index) => {
-    const format = listeningFormatFor(kernel.format);
-    const id = `listening-${String(index + 1).padStart(3, "0")}`;
-    const lines = scriptLines(kernel);
-    const audioText = lines.join(" ");
-    const level = index < LISTENING_N3_ITEMS ? "N3" : "N2";
-
-    const questions = kernelQuestions(kernel).map((q, qi) => ({
-      id: `${id}-q${qi + 1}`,
-      jlptType: format.jlpt,
-      aspect: q.stemKey || format.defaultStem,
-      prompt: stemFor(
-        LISTENING_STEMS,
-        q.stemKey || format.defaultStem,
-        q.prompt,
-        random,
-      ),
-      ...placeOptions(q.correct, q.wrong, random),
-      explanation: q.zh,
-      evidence: q.evidence,
-    }));
-
-    return {
+export function buildListening() {
+  const named = (rows) =>
+    rows.map(([id, period, key, theme, source]) => ({
       id,
-      level,
-      category: "listening",
-      jlptFormat: kernel.format,
-      jlptType: format.jlpt,
-      formatLabelZh: format.labelZh,
-      term: `${format.labelZh}｜${kernel.theme}`,
-      reading: format.jlpt,
-      meaningZh: format.hintZh,
-      audioText,
-      unlockPeriod: halfYearPeriod(periods, index, LISTENING_N3_ITEMS, ordered.length),
-      tags: [kernel.theme, format.jlpt],
+      period,
+      key,
+      theme,
+      source: [source],
       sourceRefs: ["self-authored", "https://www.jlpt.jp/e/samples/sampleindex.html"],
-      license: "CC BY 4.0 — 本計畫自編",
-      estimatedMinutes: format.minutes,
-      difficulty: 1 + (index % 5),
-      // 概要理解 and 統合理解 print no question in advance in the real exam, so the
-      // UI holds it back until the learner says they have listened.
-      revealQuestionFirst: format.revealQuestionFirst,
-      situation: kernel.situation || null,
-      lines,
-      questions,
-    };
-  });
+    }));
+  return buildItems("listening", [
+    ...paperOrder("N3", named(n3Listening)),
+    ...paperOrder("N2", named(n2Listening)),
+  ]);
 }

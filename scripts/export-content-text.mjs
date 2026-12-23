@@ -56,6 +56,7 @@ add(
   `文法：${index.counts.grammar} 筆`,
   `閱讀：${index.counts.reading} 篇`,
   `聽力：${index.counts.listening} 組`,
+  `文字・語彙與文法練習：${index.counts.practice} 題`,
   `月檢核：${index.counts.monthlyChecks} 回`,
   `N3 模考：${index.counts.n3Mocks} 回`,
   `N2 模考：${index.counts.n2Mocks} 回`,
@@ -90,8 +91,7 @@ for (const period of periods) {
 
   add("", `【閱讀教材｜${period.reading.length} 篇】`);
   period.reading.forEach((item, index) => {
-    add("", `${index + 1}. ${item.term}（${item.level}／難度 ${item.difficulty}／約 ${item.estimatedMinutes} 分鐘）`);
-    if (item.newsStyle) add(`新聞分類：${item.newsCategory}`, `新聞標題：${item.headline}`, `刊號：${item.dateline}`);
+    add("", `${index + 1}. ${item.term}（${item.level}／約 ${item.estimatedMinutes} 分鐘）`);
     add(`學習說明：${item.meaningZh}`, "文章：", item.content);
     if (item.summaryPromptZh) add(`摘要提示：${item.summaryPromptZh}`);
     if (item.sourceNoteZh) add(`編寫與來源說明：${item.sourceNoteZh}`);
@@ -101,12 +101,15 @@ for (const period of periods) {
 
   add("", `【聽力教材｜${period.listening.length} 組】`);
   period.listening.forEach((item, index) => {
-    add("", `${index + 1}. ${item.term}（${item.level}／難度 ${item.difficulty}／約 ${item.estimatedMinutes} 分鐘）`);
+    add("", `${index + 1}. ${item.term}（${item.level}／約 ${item.estimatedMinutes} 分鐘）`);
     add(`學習說明：${item.meaningZh}`, "聽力稿：");
     item.lines?.forEach((line, lineIndex) => add(`  ${lineIndex + 1}. ${line}`));
     addQuestions(item.questions);
     addSources(item);
   });
+
+  add("", `【文字・語彙與文法練習｜${period.practice.length} 題】`);
+  addQuestions(period.practice, "explanationZh");
 
   add("", `【月檢與模擬考｜${period.assessments.length} 回】`);
   period.assessments.forEach((assessment) => {

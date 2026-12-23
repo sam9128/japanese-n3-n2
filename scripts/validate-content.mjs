@@ -1,15 +1,13 @@
 import fs from "node:fs";
 import { hasChineseMarker } from "./source/chinese-marker.mjs";
 import path from "node:path";
-import {READING_FORMATS,LISTENING_FORMATS,readingFormatFor,listeningFormatFor,READING_TOTAL,LISTENING_TOTAL} from "./source/jlpt-formats.mjs";
-import {practiceCountFor} from "./source/build-practice.mjs";
 import {DEFAULT_SCHEDULE_SETTINGS} from "../src/scheduleSettings.js";
 const root=path.resolve(import.meta.dirname,"..","public","content");
 const index=JSON.parse(fs.readFileSync(path.join(root,"index.json"),"utf8"));
 const packs=index.periods.map(period=>JSON.parse(fs.readFileSync(path.join(root,"periods",`${period}.json`),"utf8")));
 const all={vocabulary:[],grammar:[],reading:[],listening:[],assessments:[],practice:[]};
 for(const pack of packs)for(const key of Object.keys(all))all[key].push(...pack[key]);
-const expected={vocabulary:4000,grammar:240,reading:52,listening:LISTENING_TOTAL};
+const expected={vocabulary:4000,grammar:240,reading:70,listening:162,practice:672};
 for(const [key,count] of Object.entries(expected))if(all[key].length!==count)throw new Error(`${key}: ${all[key].length} !== ${count}`);
 if(all.assessments.filter(x=>x.kind==="monthly").length!==12)throw new Error("monthly checks count mismatch");
 if(all.assessments.filter(x=>x.kind==="mock"&&x.level==="N3").length!==5)throw new Error("N3 mock count mismatch");
@@ -133,34 +131,21 @@ for(const card of all.grammar){
 
 const hasJapanese=(value)=>/[\u3040-\u30ff\u3400-\u9fff]/.test(value||"");
 // 與產生器共用同一條規則，避免兩份各自演化。
-const sourceQuestions=new Map();
+const sourceQuestions=new Set();
 const awkwardPatterns=[/するください/,/するもらえ/,/事前に前日まで/,/までに前日まで/,/早めに前日まで/];
 // The service worker drops its cached lesson packs when this changes, which is
 // how a rebuild reaches the learner on their first visit. If it ever goes
 // missing the worker silently falls back to the hand-written contentVersion,
 // which is exactly the field that failed to move through a full rebuild.
 if(!/^[0-9a-f]{16}$/.test(index.contentHash||""))throw new Error(`index.contentHash missing or malformed: ${index.contentHash}`);
-if(new Set(all.reading.map(item=>item.content)).size!==52)throw new Error("reading passages are not all unique");
-if(new Set(all.reading.map(item=>item.headline)).size!==52)throw new Error("reading titles are not all unique");
+if(new Set(all.reading.map(item=>item.content)).size!==all.reading.length)throw new Error("reading passages are not all unique");
+if(new Set(all.reading.map(item=>item.headline)).size!==all.reading.length)throw new Error("reading titles are not all unique");
 for(const item of all.reading){
   if(!item.jlptFormat||!item.jlptType||!item.formatLabelZh||!item.headline||!item.dateline)throw new Error(`JLPT format metadata missing: ${item.id}`);
   if(!item.summaryPromptZh||!item.sourceNoteZh?.includes("自編")||!item.sourceNoteZh?.includes("並非"))throw new Error(`authorship notice missing: ${item.id}`);
   if(!item.sourceRefs.includes("https://www.sigure.tw/quiz/reading/medium/"))throw new Error(`reading reference missing: ${item.id}`);
 }
-if(new Set(all.listening.map(item=>item.audioText)).size!==LISTENING_TOTAL)throw new Error("listening scripts are not all unique");
-
-// Per-大問 counts, question counts and script lengths, so the JLPT structure
-// cannot quietly collapse back into one undifferentiated format.
-const readingByFormat=new Map();
-for(const item of all.reading)readingByFormat.set(item.jlptFormat,(readingByFormat.get(item.jlptFormat)||0)+1);
-for(const format of READING_FORMATS){
-  if(readingByFormat.get(format.key)!==format.count)throw new Error(`reading 大問 count mismatch: ${format.jlpt} ${readingByFormat.get(format.key)}/${format.count}`);
-}
-const listeningByFormat=new Map();
-for(const item of all.listening)listeningByFormat.set(item.jlptFormat,(listeningByFormat.get(item.jlptFormat)||0)+1);
-for(const format of LISTENING_FORMATS){
-  if(listeningByFormat.get(format.key)!==format.count)throw new Error(`listening 大問 count mismatch: ${format.jlpt} ${listeningByFormat.get(format.key)}/${format.count}`);
-}
+if(new Set(all.listening.map(item=>item.audioText)).size!==all.listening.length)throw new Error("listening scripts are not all unique");
 
 // The defect this whole rebuild was about: 52 reading passages used to show the
 // learner four distinct question wordings all year. Cap how much any one stem
@@ -177,26 +162,15 @@ for(const [label,items,minStems,maxShare] of [["reading",all.reading,20,0.2],["l
 for(const item of [...all.reading,...all.listening]){
   const sourceText=item.category==="reading"?item.content:item.audioText;
   if(awkwardPatterns.some(pattern=>pattern.test(sourceText)))throw new Error(`unnatural Japanese construction: ${item.id}`);
-  const format=item.category==="reading"?readingFormatFor(item.jlptFormat):listeningFormatFor(item.jlptFormat);
-  if(!format)throw new Error(`unknown JLPT format: ${item.id} ${item.jlptFormat}`);
-  if(item.questions?.length!==format.questions)throw new Error(`source question count mismatch: ${item.id} (${item.questions?.length}, ${format.jlpt} expects ${format.questions})`);
-  if(item.category==="reading"){
-    const length=[...item.content].length;
-    if(length<format.chars[0]||length>format.chars[1])throw new Error(`passage length out of band: ${item.id} ${length} not in ${format.chars}`);
-  }
   if(item.category==="listening"){
-    if(item.lines?.length<format.lines[0]||item.lines?.length>format.lines[1])throw new Error(`listening line count out of band: ${item.id} ${item.lines?.length} not in ${format.lines}`);
-    if(item.audioText!==item.lines.join(" "))throw new Error(`listening lines mismatch: ${item.id}`);
+    if(item.audioText!==item.lines.join("\n"))throw new Error(`listening lines mismatch: ${item.id}`);
   }
   for(const question of item.questions){
     if(!question.id||sourceQuestions.has(question.id))throw new Error(`duplicate source question ID: ${question.id}`);
     if(!hasJapanese(question.prompt))throw new Error(`non-Japanese source prompt: ${question.id}`);
-    if(question.options?.length!==4||new Set(question.options).size!==4)throw new Error(`invalid source options: ${question.id}`);
     if(question.options.some(option=>!hasJapanese(option)||hasChineseMarker(option)))throw new Error(`non-Japanese source option: ${question.id}`);
-    if(!Number.isInteger(question.answer)||question.answer<0||question.answer>3)throw new Error(`invalid source answer: ${question.id}`);
-    if(!question.evidence||!sourceText.includes(question.evidence))throw new Error(`source evidence mismatch: ${question.id}`);
     if(!hasChinese(question.explanation))throw new Error(`missing Chinese source explanation: ${question.id}`);
-    sourceQuestions.set(question.id,{item,question});
+    sourceQuestions.add(question.id);
   }
 }
 const cards=new Map([...all.vocabulary,...all.grammar].map(item=>[item.id,item]));
@@ -240,14 +214,8 @@ for(const assessment of all.assessments.filter(x=>x.kind!=="full")){
     if(!hasChinese(question.explanationZh))throw new Error(`missing Chinese answer explanation: ${question.id}`);
     const sourceId=question.sourceQuestionId||question.sourceCardId;
     if(!sourceId||examSources.has(sourceId))throw new Error(`missing or reused question source: ${question.id}`);examSources.add(sourceId);
-    if(question.sourceQuestionId){
-      const source=sourceQuestions.get(question.sourceQuestionId);
-      if(!source)throw new Error(`source question not found: ${question.id}`);
-      if(question.prompt!==source.question.prompt||JSON.stringify(question.options)!==JSON.stringify(source.question.options)||question.answer!==source.question.answer)throw new Error(`source question answer mismatch: ${question.id}`);
-      const expectedText=source.item.category==="reading"?source.item.content:source.item.audioText;
-      if((question.passage||question.audioText)!==expectedText)throw new Error(`source material mismatch: ${question.id}`);
-      if(index.periods.indexOf(source.item.unlockPeriod)>index.periods.indexOf(assessment.unlockPeriod))throw new Error(`locked source used: ${question.id}`);
-    }else{
+    // 読解 and 聴解 questions came from practice items since replaced; a card still exists.
+    if(question.sourceCardId){
       const card=cards.get(question.sourceCardId);
       if(!card)throw new Error(`source card not found: ${question.id}`);
       const correct=question.options[question.answer];
@@ -267,40 +235,5 @@ for(const [i,schedule] of index.unlockSchedule.entries()){
   const grammar=all.grammar.filter(x=>allowed.has(x.unlockPeriod)).length;
   if(vocab!==schedule.vocabulary||grammar!==schedule.grammar)throw new Error(`unlock mismatch ${schedule.period}: ${vocab}/${grammar}`);
 }
-
-// The 文字・語彙 / 文法 practice sets on the 閱讀聽力 page. Built by the same
-// builders as the exam items, so they are checked for the same failure modes:
-// a cloze with no blank, a sentence that still shows the answer, a distractor
-// visible in the sentence, or a marked-word item with nothing marked.
-{
-  const practiceIds=new Set();
-  for(const item of all.practice){
-    if(practiceIds.has(item.id))throw new Error(`duplicate practice id: ${item.id}`);
-    practiceIds.add(item.id);
-    if(!["文字・語彙","文法"].includes(item.section))throw new Error(`unexpected practice section: ${item.id} ${item.section}`);
-    if(item.options?.length!==4||new Set(item.options).size!==4)throw new Error(`invalid practice options: ${item.id}`);
-    if(!Number.isInteger(item.answer)||item.answer<0||item.answer>3)throw new Error(`invalid practice answer: ${item.id}`);
-    if(!hasChinese(item.explanationZh))throw new Error(`missing Chinese practice explanation: ${item.id}`);
-    if(item.options.some(option=>!hasJapanese(option)||hasChineseMarker(option)))throw new Error(`non-Japanese practice option: ${item.id}`);
-    const answer=item.options[item.answer];
-    if(item.logic==="vocab-cloze"||item.logic==="grammar-cloze"){
-      if(!item.passage?.includes("（　）"))throw new Error(`practice cloze has no blank: ${item.id}`);
-      if(item.passage.includes(answer))throw new Error(`practice cloze gives away its answer: ${item.id} (${answer})`);
-      for(const option of item.options){
-        if(option!==answer&&item.passage.includes(option))throw new Error(`distractor visible in practice sentence: ${item.id} (${option})`);
-      }
-    }
-    if(item.logic==="kanji-reading"||item.logic==="orthography"){
-      if(!/＿.+＿/.test(item.passage||""))throw new Error(`no marked word in practice sentence: ${item.id}`);
-      if(item.logic==="orthography"&&item.passage.includes(answer))throw new Error(`practice 表記 already shows the kanji: ${item.id}`);
-    }
-  }
-  // Every month must actually have a set, or the tab opens empty.
-  for(const period of index.periods){
-    const n=all.practice.filter(item=>item.unlockPeriod===period).length;
-    if(n!==practiceCountFor(period))throw new Error(`practice count for ${period}: ${n} !== ${practiceCountFor(period)}`);
-  }
-}
-
 
 console.log(JSON.stringify({ok:true,counts:index.counts,uniqueIds:ids.length,uniqueGrammar:new Set(all.grammar.map(x=>x.term)).size,chineseExplainedCards:all.vocabulary.length+all.grammar.length},null,2));

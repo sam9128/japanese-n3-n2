@@ -58,7 +58,7 @@ assert(
 
 const afterPlan = calculateDailyProgress(data, {}, new Date(2027, 6, 1, 12));
 assert(
-  afterPlan.afterPlan && afterPlan.expectedTotal === 4000 + 240 + 52 + 124,
+  afterPlan.afterPlan && afterPlan.expectedTotal === 4000 + 240 + 70 + 162,
   "after-plan total is incorrect",
 );
 

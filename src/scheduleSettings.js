@@ -12,8 +12,8 @@ export const DEFAULT_SCHEDULE_SETTINGS = {
   targets: {
     vocabulary: 4000,
     grammar: 240,
-    reading: 52,
-    listening: 124,
+    reading: 70,
+    listening: 162,
   },
   notes: "",
   updatedAt: new Date(0).toISOString(),

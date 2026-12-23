@@ -7,6 +7,9 @@ import { FULL_PAPER } from "./jlpt-formats.mjs";
 
 const LETTERS = "１２３４";
 
+// The choices as the recording reads them out.
+export const optionLines = (options) => options.map((option, i) => `${LETTERS[i]}。${option}`);
+
 export function flatten(key, source) {
   const passages = (list) =>
     list.flatMap(({ passage, questions }) =>
@@ -123,7 +126,7 @@ export function buildFullMock({ id, title, level, period, minutes }, paper) {
       const heard = item.heard ?? Boolean(part.heard);
       const script = item.script && [
         ...item.script,
-        ...(heard ? options.map((option, i) => `${LETTERS[i]}。${option}`) : []),
+        ...(heard ? optionLines(options) : []),
       ];
       questions.push({
         id: `${id}-q${n + 1}`,
