@@ -2691,8 +2691,7 @@ a {
   .answer-card-head > strong,
   .mock-exam-section .answer-card-stats article:last-child,
   .answer-card-clock:not(.over) small,
-  .answer-card-legend,
-  .mock-exam-section .exam-notice {
+  .answer-card-legend {
     display: none;
   }
   .answer-card-grid {
