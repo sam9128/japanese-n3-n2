@@ -3168,7 +3168,23 @@ label.report-period {
 [lang="ja"] {
   font-family: "Noto Sans JP", "Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Meiryo", sans-serif;
 }
-/* Pages cross-fade; the bars are named so they stay above the fade. */
+/* A page's first layout measures every new kanji, which froze the switch for up to
+   0.7s on a phone. So only the first screenful is laid out before the animation and
+   the rest after it. Only for a page opened at its top: a restored scroll needs the
+   real heights at once. */
+.from-top .library-list > article:nth-child(n + 10),
+.from-top .lesson:nth-child(n + 3) {
+  contain-intrinsic-size: auto 260px;
+  animation: wait-offscreen 400ms;
+}
+@keyframes wait-offscreen {
+  from,
+  to {
+    content-visibility: hidden;
+  }
+}
+/* The old page leaves before the new one rises in, so their text never overlaps.
+   The bars are named so they stay above it. */
 .topbar {
   view-transition-name: topbar;
 }
@@ -3182,6 +3198,23 @@ label.report-period {
 }
 ::view-transition-group(*) {
   animation-duration: 160ms;
+}
+::view-transition-old(.page-out) {
+  animation: page-out 90ms ease-in both;
+}
+::view-transition-new(.page-in) {
+  animation: page-in 240ms cubic-bezier(0.2, 0, 0, 1) 60ms both;
+}
+@keyframes page-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),

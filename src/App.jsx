@@ -4218,8 +4218,8 @@ export default function App() {
         drive={drive}
       />
       <div className="app-body">
-        <main>
-          <ViewTransition key={view} enter="auto" exit="auto" default="none">
+        <main className={session.pages[view]?.scrollY === 0 ? "from-top" : undefined}>
+          <ViewTransition key={view} enter="page-in" exit="page-out" default="none">
             {view === "today" && (
               <TodayView
                 data={data}
