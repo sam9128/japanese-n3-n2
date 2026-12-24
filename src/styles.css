@@ -3186,10 +3186,9 @@ label.report-period {
     content-visibility: hidden;
   }
 }
-/* <Slide> in App.jsx: what comes next arrives from the right, what came before from
-   the left. A phone moves the whole width, as a wide screen would only fling text about.
-   The bars, the menu and, while an exam turns its page, the answer card are named so
-   they stay above what moves. */
+/* How a <Screen> in App.jsx comes and goes; swap() there says which way. The bars, the
+   menu and, while an exam turns its page, the answer card are named so they stay above
+   what moves. */
 .topbar {
   view-transition-name: topbar;
 }
@@ -3214,59 +3213,82 @@ label.report-period {
 ::view-transition-group(*) {
   animation-duration: 160ms;
 }
-::view-transition-old(.forward),
-::view-transition-old(.back),
+::view-transition-old(.left),
+::view-transition-old(.right),
+::view-transition-old(.up),
+::view-transition-old(.down),
+::view-transition-old(.in),
+::view-transition-old(.out),
 ::view-transition-old(.fade) {
-  animation: fade-out 90ms ease-in both;
+  animation: leave 90ms ease-in both;
 }
-::view-transition-new(.forward),
-::view-transition-new(.back),
+::view-transition-new(.left),
+::view-transition-new(.right),
+::view-transition-new(.up),
+::view-transition-new(.down),
+::view-transition-new(.in),
+::view-transition-new(.out),
 ::view-transition-new(.fade) {
-  animation: arrive 240ms cubic-bezier(0.2, 0, 0, 1) 60ms both;
+  /* Waits for the old text to go: two texts on top of each other look like a smear. */
+  animation: arrive 240ms cubic-bezier(0.2, 0, 0, 1) 80ms both;
 }
-::view-transition-new(.forward) {
-  --from: 40px;
+::view-transition-new(.right) {
+  --x: 40px;
 }
-::view-transition-new(.back) {
-  --from: -40px;
+::view-transition-new(.left) {
+  --x: -40px;
 }
+::view-transition-new(.down),
+::view-transition-old(.up) {
+  --y: 48px;
+}
+::view-transition-new(.up),
+::view-transition-old(.down) {
+  --y: -48px;
+}
+::view-transition-new(.in) {
+  --scale: 0.9;
+  transform-origin: 50% 40vh;
+}
+::view-transition-old(.out) {
+  --scale: 0.9;
+  transform-origin: 50% calc(var(--scrolled, 0px) + 40vh);
+  animation-duration: 140ms;
+}
+::view-transition-new(.out) {
+  animation-delay: 120ms;
+}
+/* A phone moves neighbours the whole width; a wide screen would only fling text about. */
 @media (max-width: 700px) {
-  ::view-transition-old(.forward),
-  ::view-transition-old(.back) {
-    animation: slide-out 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  ::view-transition-old(.left),
+  ::view-transition-old(.right) {
+    --opacity: 1;
+    animation: leave 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
   }
-  ::view-transition-new(.forward),
-  ::view-transition-new(.back) {
-    animation: slide-in 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  ::view-transition-new(.left),
+  ::view-transition-new(.right) {
+    --opacity: 1;
+    animation: arrive 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
   }
-  ::view-transition-new(.forward),
-  ::view-transition-old(.back) {
-    --from: 100vw;
+  ::view-transition-new(.right),
+  ::view-transition-old(.left) {
+    --x: 100vw;
   }
-  ::view-transition-new(.back),
-  ::view-transition-old(.forward) {
-    --from: -100vw;
+  ::view-transition-new(.left),
+  ::view-transition-old(.right) {
+    --x: -100vw;
   }
 }
-@keyframes fade-out {
+@keyframes leave {
   to {
-    opacity: 0;
+    opacity: var(--opacity, 0);
+    transform: translate(var(--x, 0), var(--y, 0)) scale(var(--scale, 1));
   }
 }
 @keyframes arrive {
   from {
-    opacity: 0;
-    transform: translateX(var(--from, 0));
-  }
-}
-@keyframes slide-in {
-  from {
-    transform: translateX(var(--from));
-  }
-}
-@keyframes slide-out {
-  to {
-    transform: translateX(var(--from));
+    opacity: var(--opacity, 0);
+    transform: translate(var(--x, 0), var(--y, 0)) scale(var(--scale, 1));
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -3291,7 +3313,7 @@ label.report-period {
     animation: appear 200ms ease-out;
   }
   .study-quiz-main.slide-in {
-    --from: 16px;
+    --y: 24px;
     animation: arrive 220ms cubic-bezier(0.2, 0, 0, 1);
   }
   .drawer {
@@ -3307,6 +3329,11 @@ label.report-period {
       opacity: 0;
       transform: translateY(-8px) scale(0.96);
     }
+  }
+  /* The number strips follow the question being read. */
+  .answer-card-grid,
+  .lesson-list {
+    scroll-behavior: smooth;
   }
   details {
     interpolate-size: allow-keywords;

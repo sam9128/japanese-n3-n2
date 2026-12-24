@@ -113,23 +113,55 @@ const DEFAULT_PAGE_STATES = {
   settings: { scrollY: 0 },
 };
 
-/** Applies `update` so that a <Slide> it swaps moves on (step > 0), back (< 0) or just fades (0). */
-function slide(step, update) {
+/**
+ * Changes which <Screen> is shown, moving the way the two really lie:
+ * "left" / "right" for neighbours on a strip, "up" / "down" for what comes before or
+ * after in a list, "in" / "out" for opening something and coming back from it.
+ * null fades: the same thing in another state.
+ */
+function swap(motion, update) {
+  // A closing screen shrinks around the part in view, however far down it is.
+  document.documentElement.style.setProperty("--scrolled", `${window.scrollY}px`);
   startTransition(() => {
-    if (step) addTransitionType(step > 0 ? "forward" : "back");
+    if (motion) addTransitionType(motion);
     update();
   });
 }
+const sideways = (step) => (step > 0 ? "right" : "left");
+const MOTIONS = { left: "left", right: "right", up: "up", down: "down", in: "in", out: "out", default: "fade" };
 
-/** One screenful that is swapped as a whole: give it a new key and change it through slide(). */
-function Slide({ children }) {
-  const motion = { forward: "forward", back: "back", default: "fade" };
+/** One screenful that is swapped as a whole: give it a new key and change it through swap(). */
+function Screen({ children }) {
   return (
-    <ViewTransition enter={motion} exit={motion} default="none">
+    <ViewTransition enter={MOTIONS} exit={MOTIONS} default="none">
       {children}
     </ViewTransition>
   );
 }
+
+/**
+ * Moves the page to `node`. Returns the jump, for held(): until the reader scrolls on,
+ * the question jumped to stays the current one, even where it cannot reach the top.
+ */
+function jumpTo(node, smooth) {
+  if (!node) return null;
+  if (!smooth || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    node.scrollIntoView();
+    return { y: window.scrollY, until: 0 };
+  }
+  const { scrollY, innerHeight } = window;
+  const top = scrollY + node.getBoundingClientRect().top - parseFloat(getComputedStyle(node).scrollMarginTop);
+  const y = Math.max(0, Math.min(top, document.documentElement.scrollHeight - innerHeight));
+  // From far away, start one screen short: whole pages rushing past are only a blur.
+  if (Math.abs(y - scrollY) > innerHeight) window.scrollTo(0, y - Math.sign(y - scrollY) * innerHeight);
+  window.scrollTo({ top: y, behavior: "smooth" });
+  return { y, until: performance.now() + 1000 };
+}
+const held = (jump) =>
+  Boolean(jump) && (performance.now() < jump.until || Math.abs(window.scrollY - jump.y) < 100);
+/** Points out the question jumped to, which may not have moved at all. */
+const glow = (node) =>
+  node?.animate({ outline: ["2px solid var(--gold)", "2px solid transparent"], outlineOffset: ["4px", "4px"] }, 1200);
 
 function mergeUiSession(saved, defaultPeriod) {
   const pages = Object.fromEntries(
@@ -210,10 +242,13 @@ function useUiSession(defaultPeriod) {
       }),
     [],
   );
-  const setView = useCallback((nextView) => {
+  const setView = useCallback((nextView, motion) => {
     const { scrollY } = window; // the updater runs later, once the new page renders
     const at = (id) => NAV.findIndex(([x]) => x === id);
-    slide(at(nextView) - at(session.view), () =>
+    // On a phone 設定 is not on the bottom bar, so it is opened rather than moved to.
+    const aside = [nextView, session.view].includes("settings") && matchMedia("(max-width: 700px)").matches;
+    const way = aside ? (nextView === "settings" ? "in" : "out") : sideways(at(nextView) - at(session.view));
+    swap(motion || way, () =>
       setSession((current) => ({
         ...current,
         view: nextView,
@@ -1469,7 +1504,7 @@ function LibraryView({
   );
   const goToPage = useCallback(
     (page) => {
-      slide(page - currentPage, () =>
+      swap(page > currentPage ? "down" : "up", () =>
         updatePage((current) => ({
           ...current,
           page: Math.min(Math.max(page, 1), totalPages),
@@ -1505,7 +1540,7 @@ function LibraryView({
           value={type}
           aria-label="教材類別"
           onChange={({ target: { value } }) =>
-            slide(0, () => updateLibraryFilter({ type: value, period: "all" }))
+            swap(null, () => updateLibraryFilter({ type: value, period: "all" }))
           }
         >
           <option value="vocabulary">單字</option>
@@ -1514,7 +1549,7 @@ function LibraryView({
         <select
           value={period}
           aria-label="教材月份"
-          onChange={({ target: { value } }) => slide(0, () => updateLibraryFilter({ period: value }))}
+          onChange={({ target: { value } }) => swap(null, () => updateLibraryFilter({ period: value }))}
         >
           <option value="all">全部月份</option>
           {PERIODS.slice(0, PERIODS.indexOf(unlockedThrough) + 1)
@@ -1529,7 +1564,7 @@ function LibraryView({
           value={pageSize}
           aria-label="每頁顯示筆數"
           onChange={({ target: { value } }) =>
-            slide(0, () => updateLibraryFilter({ pageSize: Number(value) }))
+            swap(null, () => updateLibraryFilter({ pageSize: Number(value) }))
           }
         >
           {LIBRARY_PAGE_SIZES.map((size) => (
@@ -1543,7 +1578,7 @@ function LibraryView({
             type="checkbox"
             checked={onlyWeak}
             onChange={({ target: { checked } }) =>
-              slide(0, () => updateLibraryFilter({ onlyWeak: checked }))
+              swap(null, () => updateLibraryFilter({ onlyWeak: checked }))
             }
           />{" "}
           只看錯題
@@ -1558,7 +1593,7 @@ function LibraryView({
         totalPages={totalPages}
         onPageChange={goToPage}
       />
-      <Slide key={listKey}>
+      <Screen key={listKey}>
         <div className="library-list">
           {items.map((item) => (
             <article key={item.id}>
@@ -1594,7 +1629,7 @@ function LibraryView({
             </article>
           ))}
         </div>
-      </Slide>
+      </Screen>
       {!filteredItems.length && <Empty text="沒有符合條件的教材。" />}
       {filteredItems.length > pageSize && (
         <LibraryPagination
@@ -1952,15 +1987,17 @@ function MediaView({
   const heldAt = useRef(null);
   const select = useCallback(
     (next) => {
-      heldAt.current = window.scrollY;
+      heldAt.current = { y: window.scrollY, until: 0 };
       updatePage((current) => (current.selected === next ? current : { ...current, selected: next }));
     },
     [updatePage],
   );
   const goToLesson = useCallback(
-    (next) => {
-      document.getElementById(`lesson-${next}`)?.scrollIntoView();
+    (next, smooth = true) => {
+      const lesson = document.getElementById(`lesson-${next}`);
       select(next);
+      heldAt.current = jumpTo(lesson, smooth);
+      glow(lesson);
     },
     [select],
   );
@@ -1969,7 +2006,7 @@ function MediaView({
   shown.current = selected;
   useEffect(() => {
     const follow = () => {
-      if (heldAt.current !== null && Math.abs(window.scrollY - heldAt.current) < 100) return;
+      if (held(heldAt.current)) return;
       heldAt.current = null;
       const lessons = [...document.querySelectorAll(".lesson")];
       const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4;
@@ -1985,7 +2022,7 @@ function MediaView({
   }, [updatePage]);
   // Opened from another page at one particular question (see goMedia).
   useLayoutEffect(() => {
-    if (pageState.scrollY === null) goToLesson(shown.current);
+    if (pageState.scrollY === null) goToLesson(shown.current, false);
   }, [pageState.scrollY, goToLesson]);
   // Declared above the early returns: the section tabs live in the header, and
   // the practice branch returns before this point, which left the tab handlers
@@ -1993,7 +2030,7 @@ function MediaView({
   const selectType = (nextType) => {
     if (nextType === type) return; // would stop the clock on the item being read
     const at = (id) => MEDIA_TABS.findIndex(([key]) => key === id);
-    slide(at(nextType) - at(type), () =>
+    swap(sideways(at(nextType) - at(type)), () =>
       updatePage((current) => ({
         ...current,
         type: nextType,
@@ -2003,7 +2040,7 @@ function MediaView({
     );
   };
   const selectPeriod = (month) =>
-    slide(PERIODS.indexOf(month) - PERIODS.indexOf(activePeriod), () => {
+    swap(sideways(PERIODS.indexOf(month) - PERIODS.indexOf(activePeriod)), () => {
       setViewPeriod(month);
       updatePage((current) => ({ ...current, scrollY: 0 }));
     });
@@ -2050,7 +2087,7 @@ function MediaView({
     return (
       <section>
         {header}
-        <Slide key={contentKey}>
+        <Screen key={contentKey}>
           <PracticePanel
             period={activePeriod}
             items={practiceItems}
@@ -2072,16 +2109,16 @@ function MediaView({
                 void store.recordDrillAnswer(id, `practice-${activePeriod}`, false, choice);
             }}
           />
-        </Slide>
+        </Screen>
       </section>
     );
   if (!openItem)
     return (
       <section>
         {header}
-        <Slide key={contentKey}>
+        <Screen key={contentKey}>
           <Empty text="這個月份尚無閱讀／聽力教材，請切換到其他月份。" />
-        </Slide>
+        </Screen>
       </section>
     );
   const answerMedia = (item, at, question, choice) => {
@@ -2135,7 +2172,7 @@ function MediaView({
   return (
     <section>
       {header}
-      <Slide key={contentKey}>
+      <Screen key={contentKey}>
         <div className="media-layout">
           <LessonList
             head={`${formatPeriod(activePeriod)} · 共 ${list.length} 題 · 已作答 ${answeredCount}`}
@@ -2329,7 +2366,7 @@ function MediaView({
           })}
           </div>
         </div>
-      </Slide>
+      </Screen>
     </section>
   );
 }
@@ -2610,7 +2647,7 @@ function MockView({
     );
   }
   function leaveDrill() {
-    slide(-1, () => updatePage((current) => ({ ...current, drill: null, scrollY: 0 })));
+    swap("out", () => updatePage((current) => ({ ...current, drill: null, scrollY: 0 })));
   }
   const exam = data.assessments.find((item) => item.id === pageState.examId);
   const answers = pageState.answers || {};
@@ -2660,7 +2697,7 @@ function MockView({
   useLayoutEffect(() => {
     if (!page) return;
     const follow = () => {
-      if (jumpedTo.current !== null && Math.abs(window.scrollY - jumpedTo.current) < 100) return;
+      if (held(jumpedTo.current)) return;
       jumpedTo.current = null;
       const passed = page.rows.filter(
         ({ index }) => questionAnchor(index)?.getBoundingClientRect().top < 200,
@@ -2695,16 +2732,15 @@ function MockView({
     const next = pages.findIndex((item) => item.rows.some((row) => row.index === index));
     if (next !== shownPage.current) return turnPage(next, index);
     setCurrentQuestionIndex(index);
-    scrollToQuestion(index);
+    showQuestion(index, true);
   }
-  function scrollToQuestion(index) {
-    // Not smooth: the page changing height underneath cancels a smooth scroll part-way.
-    questionAnchor(index)?.scrollIntoView({ block: "start" });
-    jumpedTo.current = window.scrollY;
+  function showQuestion(index, smooth) {
+    jumpedTo.current = jumpTo(questionAnchor(index), smooth);
+    glow(document.getElementById(`exam-question-${index + 1}`));
   }
   function turnPage(next, question = null) {
     jumpingTo.current = question;
-    slide(next - shownPage.current, () => {
+    swap(sideways(next - shownPage.current), () => {
       addTransitionType("turn"); // keeps the answer card out of the slide
       setCurrentQuestionIndex(question ?? pages[next].rows[0].index);
       openPage(next);
@@ -2713,7 +2749,7 @@ function MockView({
   useLayoutEffect(() => {
     if (shownPage.current === pageIndex) return;
     shownPage.current = pageIndex;
-    if (jumpingTo.current !== null) scrollToQuestion(jumpingTo.current);
+    if (jumpingTo.current !== null) showQuestion(jumpingTo.current, false);
     else document.getElementById("exam-page")?.scrollIntoView({ block: "start" });
   }, [pageIndex]);
   // 連續播放: the real recording does not wait for a click between questions.
@@ -2778,7 +2814,7 @@ function MockView({
       submittedEarly: answeredCount < questions.length,
       completedAt,
     });
-    slide(1, () =>
+    swap(null, () =>
       updatePage((current) => ({
         ...current,
         examId: null,
@@ -2799,7 +2835,7 @@ function MockView({
   // Reopen a stored paper. The review screen already renders from nothing but
   // {examId, answers, score, seconds}, so a past attempt needs no separate view.
   function openAttempt(result) {
-    slide(1, () =>
+    swap("in", () =>
       updatePage((current) => ({
         ...current,
         examId: null,
@@ -2823,7 +2859,7 @@ function MockView({
       !window.confirm("確定要取消本次作答嗎？目前答案會被清除，且不會留下成績。")
     )
       return;
-    slide(-1, () =>
+    swap("out", () =>
       updatePage((current) => ({
         ...current,
         examId: null,
@@ -2836,7 +2872,7 @@ function MockView({
     );
   }
   function leaveReview() {
-    slide(-1, () =>
+    swap("out", () =>
       updatePage((current) => ({
         ...current,
         review: null,
@@ -2910,7 +2946,7 @@ function MockView({
                 結束練習
               </button>
             </ExamAnswerCard>
-            <Slide key={pageIndex}>
+            <Screen key={pageIndex}>
               <div className="exam-sheet">
                 {pageHead}
                 {passageGroups(page.rows).map((group) => {
@@ -2988,7 +3024,7 @@ function MockView({
                   </div>
                 )}
               </div>
-            </Slide>
+            </Screen>
           </div>
         )}
       </section>
@@ -3032,7 +3068,7 @@ function MockView({
               返回模考列表
             </button>
           </ExamAnswerCard>
-        <Slide key={pageIndex}>
+        <Screen key={pageIndex}>
           <div className="exam-review">
             {pageHead}
             {passageGroups(page.rows).map((group) => (
@@ -3077,7 +3113,7 @@ function MockView({
             ))}
             {pageNav}
           </div>
-        </Slide>
+        </Screen>
         </div>
       </section>
     );
@@ -3134,7 +3170,7 @@ function MockView({
             </p>
           )}
         </div>
-          <Slide key={pageIndex}>
+          <Screen key={pageIndex}>
             <div className="exam-sheet">
             {pageHead}
             {page.section === "聴解" && !playing && (
@@ -3201,7 +3237,7 @@ function MockView({
               已答：{answeredCount} / {totalQuestions}，未答：{unansweredCount}
             </p>
             </div>
-          </Slide>
+          </Screen>
           </div>
         </div>
       </section>
@@ -3278,7 +3314,7 @@ function MockView({
               </p>
               <button
                 onClick={() =>
-                  slide(1, () =>
+                  swap("in", () =>
                     updatePage((current) => ({
                       ...current,
                       examId: x.id,
@@ -4168,9 +4204,9 @@ export default function App() {
     const keys = drillQueue(weak.due).map((row) => row.question.id);
     const open = () =>
       pageActions.mock((current) => ({ ...current, drill: { keys, page: 0, picked: {} }, scrollY: 0 }));
-    if (view === "mock") return slide(1, open);
+    if (view === "mock") return swap("in", open);
     open();
-    setView("mock");
+    setView("mock", "in");
   }
   function goMedia(type, selected = 0) {
     pageActions.media((current) => ({
@@ -4303,7 +4339,7 @@ export default function App() {
       />
       <div className="app-body">
         <main className={session.pages[view]?.scrollY === 0 ? "from-top" : undefined}>
-          <Slide key={screen}>
+          <Screen key={screen}>
             {view === "today" && (
               <TodayView
                 data={data}
@@ -4388,7 +4424,7 @@ export default function App() {
                 }}
               />
             )}
-          </Slide>
+          </Screen>
         </main>
       </div>
       <nav className="bottom-nav">
