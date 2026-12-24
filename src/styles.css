@@ -2298,6 +2298,9 @@ a {
     flex-direction: column;
     padding: 8px;
   }
+  .drawer[hidden] {
+    display: none;
+  }
   .drawer button {
     border: 0;
     background: var(--surface);
@@ -3183,37 +3186,87 @@ label.report-period {
     content-visibility: hidden;
   }
 }
-/* The old page leaves before the new one rises in, so their text never overlaps.
-   The bars are named so they stay above it. */
+/* <Slide> in App.jsx: what comes next arrives from the right, what came before from
+   the left. A phone moves the whole width, as a wide screen would only fling text about.
+   The bars, the menu and, while an exam turns its page, the answer card are named so
+   they stay above what moves. */
 .topbar {
   view-transition-name: topbar;
 }
 .bottom-nav {
   view-transition-name: bottom-nav;
 }
+.drawer {
+  view-transition-name: drawer;
+}
+:root:active-view-transition-type(turn) .exam-answer-card {
+  view-transition-name: answer-card;
+}
 /* An arriving page is otherwise stacked over everything already there. */
 ::view-transition-group(topbar),
-::view-transition-group(bottom-nav) {
+::view-transition-group(bottom-nav),
+::view-transition-group(answer-card) {
   z-index: 1;
+}
+::view-transition-group(drawer) {
+  z-index: 2;
 }
 ::view-transition-group(*) {
   animation-duration: 160ms;
 }
-::view-transition-old(.page-out) {
-  animation: page-out 90ms ease-in both;
+::view-transition-old(.forward),
+::view-transition-old(.back),
+::view-transition-old(.fade) {
+  animation: fade-out 90ms ease-in both;
 }
-::view-transition-new(.page-in) {
-  animation: page-in 240ms cubic-bezier(0.2, 0, 0, 1) 60ms both;
+::view-transition-new(.forward),
+::view-transition-new(.back),
+::view-transition-new(.fade) {
+  animation: arrive 240ms cubic-bezier(0.2, 0, 0, 1) 60ms both;
 }
-@keyframes page-out {
+::view-transition-new(.forward) {
+  --from: 40px;
+}
+::view-transition-new(.back) {
+  --from: -40px;
+}
+@media (max-width: 700px) {
+  ::view-transition-old(.forward),
+  ::view-transition-old(.back) {
+    animation: slide-out 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+  ::view-transition-new(.forward),
+  ::view-transition-new(.back) {
+    animation: slide-in 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+  ::view-transition-new(.forward),
+  ::view-transition-old(.back) {
+    --from: 100vw;
+  }
+  ::view-transition-new(.back),
+  ::view-transition-old(.forward) {
+    --from: -100vw;
+  }
+}
+@keyframes fade-out {
   to {
     opacity: 0;
   }
 }
-@keyframes page-in {
+@keyframes arrive {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateX(var(--from, 0));
+  }
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(var(--from));
+  }
+}
+@keyframes slide-out {
+  to {
+    transform: translateX(var(--from));
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -3221,6 +3274,55 @@ label.report-period {
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
+  }
+}
+/* Small things that open, close or turn up inside a page. No view transition, which
+   would hold back taps on the bars while it runs. */
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell,
+  .appear,
+  .explanation,
+  .transcript,
+  .redo-button,
+  .drill-feedback,
+  .study-quiz-feedback,
+  .unlock-notice,
+  .restore-preview {
+    animation: appear 200ms ease-out;
+  }
+  .study-quiz-main.slide-in {
+    --from: 16px;
+    animation: arrive 220ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  .drawer {
+    transform-origin: top right;
+    transition: opacity 180ms ease-out, transform 180ms ease-out, display 180ms allow-discrete;
+  }
+  .drawer[hidden] {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.96);
+  }
+  @starting-style {
+    .drawer:not([hidden]) {
+      opacity: 0;
+      transform: translateY(-8px) scale(0.96);
+    }
+  }
+  details {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    height: 0;
+    overflow: clip;
+    transition: height 200ms ease-out, content-visibility 200ms allow-discrete;
+  }
+  details[open]::details-content {
+    height: auto;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
   }
 }
 button:focus-visible,

@@ -1,4 +1,5 @@
 import {
+  addTransitionType,
   startTransition,
   useCallback,
   useEffect,
@@ -8,7 +9,6 @@ import {
   useState,
   ViewTransition,
 } from "react";
-import { flushSync } from "react-dom";
 import {
   formatPeriod,
   isUnlocked,
@@ -60,6 +60,12 @@ const NAV = [
   ["progress", "進度成果", "績"],
   ["settings", "設定", "設"],
 ];
+const MEDIA_TABS = [
+  ["vocab", "文字・語彙"],
+  ["grammar", "文法"],
+  ["reading", "閱讀"],
+  ["listening", "聽力"],
+];
 const EMPTY = {
   vocabulary: [],
   grammar: [],
@@ -106,6 +112,24 @@ const DEFAULT_PAGE_STATES = {
   progress: { scrollY: 0, reportPeriod: null },
   settings: { scrollY: 0 },
 };
+
+/** Applies `update` so that a <Slide> it swaps moves on (step > 0), back (< 0) or just fades (0). */
+function slide(step, update) {
+  startTransition(() => {
+    if (step) addTransitionType(step > 0 ? "forward" : "back");
+    update();
+  });
+}
+
+/** One screenful that is swapped as a whole: give it a new key and change it through slide(). */
+function Slide({ children }) {
+  const motion = { forward: "forward", back: "back", default: "fade" };
+  return (
+    <ViewTransition enter={motion} exit={motion} default="none">
+      {children}
+    </ViewTransition>
+  );
+}
 
 function mergeUiSession(saved, defaultPeriod) {
   const pages = Object.fromEntries(
@@ -188,7 +212,8 @@ function useUiSession(defaultPeriod) {
   );
   const setView = useCallback((nextView) => {
     const { scrollY } = window; // the updater runs later, once the new page renders
-    startTransition(() =>
+    const at = (id) => NAV.findIndex(([x]) => x === id);
+    slide(at(nextView) - at(session.view), () =>
       setSession((current) => ({
         ...current,
         view: nextView,
@@ -199,7 +224,7 @@ function useUiSession(defaultPeriod) {
         updatedAt: new Date().toISOString(),
       })),
     );
-  }, []);
+  }, [session.view]);
   const setViewPeriod = useCallback(
     (viewPeriod) =>
       setSession((current) => ({
@@ -275,6 +300,7 @@ function StudyQuizPanel({
   onNext,
   onFinish,
   onKnown = null,
+  slideIn = false,
 }) {
   const questions = quiz?.questions || [];
   const currentIndex = Math.min(quiz?.current || 0, questions.length - 1);
@@ -346,7 +372,7 @@ function StudyQuizPanel({
           播放題目
         </button>
       </div>
-      <div className="study-quiz-main">
+      <div key={`${quiz.id}-${currentIndex}`} className={`study-quiz-main${slideIn ? " slide-in" : ""}`}>
         <div className="study-quiz-prompt">
           <span className="quiz-type">
             {question.category === "grammar" ? "文法" : "單字"}
@@ -649,24 +675,20 @@ function Header({ view, setView, completed, menuOpen, setMenuOpen, drive }) {
           ☰
         </button>
       </header>
-      {menuOpen && (
-        <>
-          <div className="drawer-backdrop" onClick={() => setMenuOpen(false)} />
-          <div className="drawer">
-            {NAV.map(([id, label]) => (
-              <button
-                key={id}
-                onClick={() => {
-                  setView(id);
-                  setMenuOpen(false);
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
+      <div className="drawer-backdrop" hidden={!menuOpen} onClick={() => setMenuOpen(false)} />
+      <div className="drawer" hidden={!menuOpen}>
+        {NAV.map(([id, label]) => (
+          <button
+            key={id}
+            onClick={() => {
+              setView(id);
+              setMenuOpen(false);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
     </>
   );
 }
@@ -962,6 +984,11 @@ function TodayView({
     : `${activePeriod}:${batchIndex}`;
   const activeQuiz =
     pageState.quiz?.batchKey === batchKey ? pageState.quiz : null;
+  // The question the page opened on arrives with the page; the ones after it slide in.
+  const questionKey = activeQuiz && `${activeQuiz.id}-${activeQuiz.current}`;
+  const openedOn = useRef(null);
+  openedOn.current ??= questionKey;
+  const slideIn = questionKey !== openedOn.current;
   const quizCandidates = useMemo(
     () => [...unlocked.v, ...unlocked.g],
     [unlocked.v, unlocked.g],
@@ -1232,6 +1259,7 @@ function TodayView({
               settings={settings}
               cardsById={quizItemsById}
               reviewMode
+              slideIn={slideIn}
               onAnswer={answerQuiz}
               onNext={nextQuizQuestion}
               onFinish={finishQuiz}
@@ -1303,6 +1331,7 @@ function TodayView({
             settings={settings}
             cardsById={quizItemsById}
             reviewMode={reviewMode}
+            slideIn={slideIn}
             outstanding={reviewMode ? 0 : roundCards(cards, store.progress).length}
             onAnswer={answerQuiz}
             onNext={nextQuizQuestion}
@@ -1434,20 +1463,30 @@ function LibraryView({
         ...current,
         ...changes,
         page: 1,
+        scrollY: 0,
       })),
     [updatePage],
   );
   const goToPage = useCallback(
     (page) => {
-      updatePage((current) => ({
-        ...current,
-        page: Math.min(Math.max(page, 1), totalPages),
-      }));
-      // From the pager under the list, the next page would otherwise open at its end.
-      if (listTop.current.getBoundingClientRect().top < 0) listTop.current.scrollIntoView();
+      slide(page - currentPage, () =>
+        updatePage((current) => ({
+          ...current,
+          page: Math.min(Math.max(page, 1), totalPages),
+          scrollY: 0,
+        })),
+      );
     },
-    [updatePage, totalPages],
+    [updatePage, currentPage, totalPages],
   );
+  // From the pager under the list, the next page would otherwise open at its end.
+  const shownPage = useRef(currentPage);
+  useLayoutEffect(() => {
+    if (shownPage.current === currentPage) return;
+    shownPage.current = currentPage;
+    if (listTop.current.getBoundingClientRect().top < 0) listTop.current.scrollIntoView();
+  }, [currentPage]);
+  const listKey = [type, period, pageSize, onlyWeak, currentPage].join();
   return (
     <section>
       <PageTitle
@@ -1465,7 +1504,9 @@ function LibraryView({
         <select
           value={type}
           aria-label="教材類別"
-          onChange={(e) => updateLibraryFilter({ type: e.target.value, period: "all" })}
+          onChange={({ target: { value } }) =>
+            slide(0, () => updateLibraryFilter({ type: value, period: "all" }))
+          }
         >
           <option value="vocabulary">單字</option>
           <option value="grammar">文法</option>
@@ -1473,7 +1514,7 @@ function LibraryView({
         <select
           value={period}
           aria-label="教材月份"
-          onChange={(e) => updateLibraryFilter({ period: e.target.value })}
+          onChange={({ target: { value } }) => slide(0, () => updateLibraryFilter({ period: value }))}
         >
           <option value="all">全部月份</option>
           {PERIODS.slice(0, PERIODS.indexOf(unlockedThrough) + 1)
@@ -1487,8 +1528,8 @@ function LibraryView({
         <select
           value={pageSize}
           aria-label="每頁顯示筆數"
-          onChange={(e) =>
-            updateLibraryFilter({ pageSize: Number(e.target.value) })
+          onChange={({ target: { value } }) =>
+            slide(0, () => updateLibraryFilter({ pageSize: Number(value) }))
           }
         >
           {LIBRARY_PAGE_SIZES.map((size) => (
@@ -1501,10 +1542,8 @@ function LibraryView({
           <input
             type="checkbox"
             checked={onlyWeak}
-            onChange={(e) =>
-              updateLibraryFilter({
-                onlyWeak: e.target.checked,
-              })
+            onChange={({ target: { checked } }) =>
+              slide(0, () => updateLibraryFilter({ onlyWeak: checked }))
             }
           />{" "}
           只看錯題
@@ -1519,41 +1558,43 @@ function LibraryView({
         totalPages={totalPages}
         onPageChange={goToPage}
       />
-      <div className="library-list">
-        {items.map((item) => (
-          <article key={item.id}>
-            <span className="level-pill">{item.level}</span>
-            <div>
-              <h3 lang="ja">
-                {item.term} <small>{item.reading}</small>
-              </h3>
-              <p>{item.meaningZh}</p>
-              <small className="library-usage">{item.usageZh}</small>
-              <details className="library-example">
-                <summary>查看例句</summary>
-                <p lang="ja">{item.examples?.[0]?.ja}</p>
-                <ExampleAudio
-                  text={item.examples?.[0]?.ja}
-                  settings={settings}
-                />
-                <ExampleTranslation example={item.examples?.[0]} />
-                <VocabularySenses senses={item.senses} settings={settings} />
-              </details>
-            </div>
-            <button
-              onClick={() => speakJapanese(item.audioText, settings)}
-              aria-label={`播放${item.term}`}
-            >
-              ▶
-            </button>
-            <b className={isMissed(store.progress[item.id]) ? "again" : store.progress[item.id]?.rating || "new"}>
-              {isMissed(store.progress[item.id])
-                ? RATING_LABELS.again
-                : RATING_LABELS[store.progress[item.id]?.rating] || "未學"}
-            </b>
-          </article>
-        ))}
-      </div>
+      <Slide key={listKey}>
+        <div className="library-list">
+          {items.map((item) => (
+            <article key={item.id}>
+              <span className="level-pill">{item.level}</span>
+              <div>
+                <h3 lang="ja">
+                  {item.term} <small>{item.reading}</small>
+                </h3>
+                <p>{item.meaningZh}</p>
+                <small className="library-usage">{item.usageZh}</small>
+                <details className="library-example">
+                  <summary>查看例句</summary>
+                  <p lang="ja">{item.examples?.[0]?.ja}</p>
+                  <ExampleAudio
+                    text={item.examples?.[0]?.ja}
+                    settings={settings}
+                  />
+                  <ExampleTranslation example={item.examples?.[0]} />
+                  <VocabularySenses senses={item.senses} settings={settings} />
+                </details>
+              </div>
+              <button
+                onClick={() => speakJapanese(item.audioText, settings)}
+                aria-label={`播放${item.term}`}
+              >
+                ▶
+              </button>
+              <b className={isMissed(store.progress[item.id]) ? "again" : store.progress[item.id]?.rating || "new"}>
+                {isMissed(store.progress[item.id])
+                  ? RATING_LABELS.again
+                  : RATING_LABELS[store.progress[item.id]?.rating] || "未學"}
+              </b>
+            </article>
+          ))}
+        </div>
+      </Slide>
       {!filteredItems.length && <Empty text="沒有符合條件的教材。" />}
       {filteredItems.length > pageSize && (
         <LibraryPagination
@@ -1951,24 +1992,29 @@ function MediaView({
   // reaching a const that had not been initialised in that render.
   const selectType = (nextType) => {
     if (nextType === type) return; // would stop the clock on the item being read
-    updatePage((current) => ({
-      ...current,
-      type: nextType,
-      selected: 0,
-    }));
+    const at = (id) => MEDIA_TABS.findIndex(([key]) => key === id);
+    slide(at(nextType) - at(type), () =>
+      updatePage((current) => ({
+        ...current,
+        type: nextType,
+        selected: 0,
+        scrollY: 0,
+      })),
+    );
   };
+  const selectPeriod = (month) =>
+    slide(PERIODS.indexOf(month) - PERIODS.indexOf(activePeriod), () => {
+      setViewPeriod(month);
+      updatePage((current) => ({ ...current, scrollY: 0 }));
+    });
+  const contentKey = `${type}-${activePeriod}`;
 
   // The header carries the month switcher and the section tabs, so both have to
   // render even when the chosen section is empty — otherwise the learner lands
   // on a dead end with no way back.
   const tabs = (
     <div className="segmented four-up">
-      {[
-        ["vocab", "文字・語彙"],
-        ["grammar", "文法"],
-        ["reading", "閱讀"],
-        ["listening", "聽力"],
-      ].map(([key, label]) => (
+      {MEDIA_TABS.map(([key, label]) => (
         <button
           key={key}
           className={type === key ? "active" : ""}
@@ -1989,7 +2035,7 @@ function MediaView({
       <PeriodPicker
         months={monthsOf(type)}
         period={activePeriod}
-        setViewPeriod={setViewPeriod}
+        setViewPeriod={selectPeriod}
         currentPeriod={unlockedThrough}
         hint={
           activePeriod === viewPeriod
@@ -2004,34 +2050,38 @@ function MediaView({
     return (
       <section>
         {header}
-        <PracticePanel
-          period={activePeriod}
-          items={practiceItems}
-          groups={groups}
-          selected={selected}
-          onSelect={goToLesson}
-          answers={pageState.practiceAnswers || {}}
-          settings={settings}
-          onAnswer={({ id, answer }, choice, at) => {
-            select(at);
-            updatePage((current) => ({
-              ...current,
-              practiceAnswers: {
-                ...(current.practiceAnswers || {}),
-                [id]: choice,
-              },
-            }));
-            if (choice !== answer)
-              void store.recordDrillAnswer(id, `practice-${activePeriod}`, false, choice);
-          }}
-        />
+        <Slide key={contentKey}>
+          <PracticePanel
+            period={activePeriod}
+            items={practiceItems}
+            groups={groups}
+            selected={selected}
+            onSelect={goToLesson}
+            answers={pageState.practiceAnswers || {}}
+            settings={settings}
+            onAnswer={({ id, answer }, choice, at) => {
+              select(at);
+              updatePage((current) => ({
+                ...current,
+                practiceAnswers: {
+                  ...(current.practiceAnswers || {}),
+                  [id]: choice,
+                },
+              }));
+              if (choice !== answer)
+                void store.recordDrillAnswer(id, `practice-${activePeriod}`, false, choice);
+            }}
+          />
+        </Slide>
       </section>
     );
   if (!openItem)
     return (
       <section>
         {header}
-        <Empty text="這個月份尚無閱讀／聽力教材，請切換到其他月份。" />
+        <Slide key={contentKey}>
+          <Empty text="這個月份尚無閱讀／聽力教材，請切換到其他月份。" />
+        </Slide>
       </section>
     );
   const answerMedia = (item, at, question, choice) => {
@@ -2085,199 +2135,201 @@ function MediaView({
   return (
     <section>
       {header}
-      <div className="media-layout">
-        <LessonList
-          head={`${formatPeriod(activePeriod)} · 共 ${list.length} 題 · 已作答 ${answeredCount}`}
-          entries={list.map((x) => ({
-            id: x.id,
-            title: x.term,
-            note: `${x.level} · ${x.estimatedMinutes} 分鐘`,
-            state: answeredState(x),
-          }))}
-          selected={selected}
-          onSelect={goToLesson}
-        />
-        <div className="lesson-stack">
-        {list.map((item, at) => {
-          const answers = answersOf(item);
-          const elapsed = elapsedOf(item);
-          const transcript = Boolean(pageState.transcripts?.[item.id]);
-          return (
-        <article key={item.id} className="lesson media-workspace" id={`lesson-${at}`}>
-          <div className="media-head">
-            <div>
-              <div className="news-meta">
-                <span>
-                  {item.level} · <b className="jlpt-badge">{item.jlptType}</b>
-                  {item.reading && item.reading !== item.jlptType ? ` · ${item.reading}` : ""}
-                </span>
-                <time>{item.dateline}</time>
-              </div>
-              <h2 lang="ja">
-                {item.headline || item.term}
-                {answeredState(item) ? (
-                  <span className={`answered-tag ${answeredState(item)}`}>
-                    {answeredState(item) === "correct" ? "已作答 · 全對" : "已作答 · 有錯"}
-                  </span>
-                ) : null}
-              </h2>
-              {item.meaningZh ? (
-                <p className="format-hint">{item.meaningZh}</p>
-              ) : null}
-            </div>
-            <div className="timer">
-              {String(Math.floor(elapsed / 60)).padStart(2, "0")}:
-              {String(elapsed % 60).padStart(2, "0")}
-              <button onClick={() => toggleTimer(item, at)}>
-                {item === openItem && startedAt ? "暫停" : "計時"}
-              </button>
-            </div>
-          </div>
-          <div className={type === "reading" ? "media-split" : ""}>
-          {type === "reading" ? (
-            <div className="reading-copy">
-              <article
-                lang="ja"
-                className={`news-article${item.jlptFormat === "jouhou" ? " info-table" : ""}`}
-              >
-                {item.content.split("\n").map((p, i) => (
-                  <p key={i} className={p.startsWith("【") && i === 0 ? "article-tag" : ""}>
-                    {p}
-                  </p>
-                ))}
-              </article>
-            </div>
-          ) : (
-            <div className="listening-player">
-              <button
-                className="play-big"
-                onClick={() => replay(item, at, item.audioText)}
-              >
-                ▶
-              </button>
+      <Slide key={contentKey}>
+        <div className="media-layout">
+          <LessonList
+            head={`${formatPeriod(activePeriod)} · 共 ${list.length} 題 · 已作答 ${answeredCount}`}
+            entries={list.map((x) => ({
+              id: x.id,
+              title: x.term,
+              note: `${x.level} · ${x.estimatedMinutes} 分鐘`,
+              state: answeredState(x),
+            }))}
+            selected={selected}
+            onSelect={goToLesson}
+          />
+          <div className="lesson-stack">
+          {list.map((item, at) => {
+            const answers = answersOf(item);
+            const elapsed = elapsedOf(item);
+            const transcript = Boolean(pageState.transcripts?.[item.id]);
+            return (
+          <article key={item.id} className="lesson media-workspace" id={`lesson-${at}`}>
+            <div className="media-head">
               <div>
-                <strong>完整播放</strong>
-                <p>
-                  速度 {settings.rate}× · 已重播 {replays[item.id] || 0} 次
-                </p>
+                <div className="news-meta">
+                  <span>
+                    {item.level} · <b className="jlpt-badge">{item.jlptType}</b>
+                    {item.reading && item.reading !== item.jlptType ? ` · ${item.reading}` : ""}
+                  </span>
+                  <time>{item.dateline}</time>
+                </div>
+                <h2 lang="ja">
+                  {item.headline || item.term}
+                  {answeredState(item) ? (
+                    <span className={`answered-tag ${answeredState(item)}`}>
+                      {answeredState(item) === "correct" ? "已作答 · 全對" : "已作答 · 有錯"}
+                    </span>
+                  ) : null}
+                </h2>
+                {item.meaningZh ? (
+                  <p className="format-hint">{item.meaningZh}</p>
+                ) : null}
               </div>
-              <button onClick={stopSpeech}>停止</button>
-              <details className="line-replay">
-                <summary>逐句重播（{item.lines.length} 句）</summary>
-                <div className="line-buttons">
-                  {item.lines.map((line, i) => (
-                    <button key={i} onClick={() => replay(item, at, line)}>
-                      第 {i + 1} 句 ▶
-                    </button>
-                  ))}
-                </div>
-              </details>
-              <button
-                className="text-button"
-                onClick={() =>
-                  updatePage((current) => ({
-                    ...current,
-                    transcripts: { ...current.transcripts, [item.id]: !current.transcripts?.[item.id] },
-                  }))
-                }
-              >
-                {transcript ? "隱藏" : "顯示"}聽力稿
-              </button>
-              {transcript && (
-                <div className="transcript" lang="ja">
-                  {item.lines.map((x, i) => (
-                    <p key={i}>{x}</p>
-                  ))}
-                </div>
-              )}
+              <div className="timer">
+                {String(Math.floor(elapsed / 60)).padStart(2, "0")}:
+                {String(elapsed % 60).padStart(2, "0")}
+                <button onClick={() => toggleTimer(item, at)}>
+                  {item === openItem && startedAt ? "暫停" : "計時"}
+                </button>
+              </div>
             </div>
-          )}
-          <div className="media-questions">
-            {item.questions.map((question, qi) => {
-              const answer = answers[question.id] ?? null;
-              const heardOnly = item.heard && answer === null;
-              return (
-                <div className="question" key={question.id}>
-                  <h3 lang="ja">
-                    {item.questions.length > 1 && (
-                      <span className="question-number">問{qi + 1}</span>
-                    )}
-                    {heardOnly ? HEARD_ONLY : question.prompt}
-                  </h3>
-                  <div className="option-grid" lang="ja">
-                    {question.options.map((option, i) => (
-                      <button
-                        key={option}
-                        className={optionState(i, answer, question.answer)}
-                        disabled={answer !== null}
-                        onClick={() => answerMedia(item, at, question, i)}
-                      >
-                        {heardOnly ? i + 1 : `${i + 1}. ${option}`}
+            <div className={type === "reading" ? "media-split" : ""}>
+            {type === "reading" ? (
+              <div className="reading-copy">
+                <article
+                  lang="ja"
+                  className={`news-article${item.jlptFormat === "jouhou" ? " info-table" : ""}`}
+                >
+                  {item.content.split("\n").map((p, i) => (
+                    <p key={i} className={p.startsWith("【") && i === 0 ? "article-tag" : ""}>
+                      {p}
+                    </p>
+                  ))}
+                </article>
+              </div>
+            ) : (
+              <div className="listening-player">
+                <button
+                  className="play-big"
+                  onClick={() => replay(item, at, item.audioText)}
+                >
+                  ▶
+                </button>
+                <div>
+                  <strong>完整播放</strong>
+                  <p>
+                    速度 {settings.rate}× · 已重播 {replays[item.id] || 0} 次
+                  </p>
+                </div>
+                <button onClick={stopSpeech}>停止</button>
+                <details className="line-replay">
+                  <summary>逐句重播（{item.lines.length} 句）</summary>
+                  <div className="line-buttons">
+                    {item.lines.map((line, i) => (
+                      <button key={i} onClick={() => replay(item, at, line)}>
+                        第 {i + 1} 句 ▶
                       </button>
                     ))}
                   </div>
-                  {answer !== null && (
-                    <p className="explanation">
-                      {answer === question.answer
-                        ? "答對了。"
-                        : type === "reading"
-                          ? "再讀一次關鍵句。"
-                          : "再聽一次關鍵句。"}{" "}
-                      {question.explanation}
-                    </p>
-                  )}
-                </div>
-              );
-            })}
-            {item.questions.every((q) => answers[q.id] !== undefined) && (
-              <button
-                className="redo-button"
-                type="button"
-                onClick={() =>
-                  updatePage((current) => ({ ...current, redo: { id: item.id, answers: {} } }))
-                }
-              >
-                再做一次（不計成績）
-              </button>
-            )}
-          </div>
-          {type === "reading" && (
-            <div className="reading-notes">
-              {item.sourceNoteZh ? (
-                <aside className="source-note">
-                  <strong>編寫說明：</strong>
-                  {item.sourceNoteZh}
-                  {item.sourceRefs
-                    ?.filter((ref) => ref.startsWith("http"))
-                    .map((ref) => (
-                      <a key={ref} href={ref} target="_blank" rel="noreferrer">
-                        參考頁
-                      </a>
+                </details>
+                <button
+                  className="text-button"
+                  onClick={() =>
+                    updatePage((current) => ({
+                      ...current,
+                      transcripts: { ...current.transcripts, [item.id]: !current.transcripts?.[item.id] },
+                    }))
+                  }
+                >
+                  {transcript ? "隱藏" : "顯示"}聽力稿
+                </button>
+                {transcript && (
+                  <div className="transcript" lang="ja">
+                    {item.lines.map((x, i) => (
+                      <p key={i}>{x}</p>
                     ))}
-                </aside>
-              ) : null}
-              <textarea
-                value={pageState.summaries?.[item.id] || ""}
-                onChange={(event) =>
-                  updatePage((current) => ({
-                    ...current,
-                    summaries: {
-                      ...(current.summaries || {}),
-                      [item.id]: event.target.value,
-                    },
-                  }))
-                }
-                aria-label="摘要"
-                placeholder={item.summaryPromptZh || "用 2–3 句寫下摘要…"}
-              />
+                  </div>
+                )}
+              </div>
+            )}
+            <div className="media-questions">
+              {item.questions.map((question, qi) => {
+                const answer = answers[question.id] ?? null;
+                const heardOnly = item.heard && answer === null;
+                return (
+                  <div className="question" key={question.id}>
+                    <h3 lang="ja">
+                      {item.questions.length > 1 && (
+                        <span className="question-number">問{qi + 1}</span>
+                      )}
+                      {heardOnly ? HEARD_ONLY : question.prompt}
+                    </h3>
+                    <div className="option-grid" lang="ja">
+                      {question.options.map((option, i) => (
+                        <button
+                          key={option}
+                          className={optionState(i, answer, question.answer)}
+                          disabled={answer !== null}
+                          onClick={() => answerMedia(item, at, question, i)}
+                        >
+                          {heardOnly ? i + 1 : `${i + 1}. ${option}`}
+                        </button>
+                      ))}
+                    </div>
+                    {answer !== null && (
+                      <p className="explanation">
+                        {answer === question.answer
+                          ? "答對了。"
+                          : type === "reading"
+                            ? "再讀一次關鍵句。"
+                            : "再聽一次關鍵句。"}{" "}
+                        {question.explanation}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+              {item.questions.every((q) => answers[q.id] !== undefined) && (
+                <button
+                  className="redo-button"
+                  type="button"
+                  onClick={() =>
+                    updatePage((current) => ({ ...current, redo: { id: item.id, answers: {} } }))
+                  }
+                >
+                  再做一次（不計成績）
+                </button>
+              )}
             </div>
-          )}
+            {type === "reading" && (
+              <div className="reading-notes">
+                {item.sourceNoteZh ? (
+                  <aside className="source-note">
+                    <strong>編寫說明：</strong>
+                    {item.sourceNoteZh}
+                    {item.sourceRefs
+                      ?.filter((ref) => ref.startsWith("http"))
+                      .map((ref) => (
+                        <a key={ref} href={ref} target="_blank" rel="noreferrer">
+                          參考頁
+                        </a>
+                      ))}
+                  </aside>
+                ) : null}
+                <textarea
+                  value={pageState.summaries?.[item.id] || ""}
+                  onChange={(event) =>
+                    updatePage((current) => ({
+                      ...current,
+                      summaries: {
+                        ...(current.summaries || {}),
+                        [item.id]: event.target.value,
+                      },
+                    }))
+                  }
+                  aria-label="摘要"
+                  placeholder={item.summaryPromptZh || "用 2–3 句寫下摘要…"}
+                />
+              </div>
+            )}
+            </div>
+          </article>
+            );
+          })}
           </div>
-        </article>
-          );
-        })}
         </div>
-      </div>
+      </Slide>
     </section>
   );
 }
@@ -2558,8 +2610,7 @@ function MockView({
     );
   }
   function leaveDrill() {
-    updatePage((current) => ({ ...current, drill: null, scrollY: 0 }));
-    window.scrollTo(0, 0);
+    slide(-1, () => updatePage((current) => ({ ...current, drill: null, scrollY: 0 })));
   }
   const exam = data.assessments.find((item) => item.id === pageState.examId);
   const answers = pageState.answers || {};
@@ -2606,7 +2657,7 @@ function MockView({
   // The answer card follows the reader: the question under the sticky bar is the current one.
   // A jump near the page end cannot reach that bar, so the jump holds until the reader scrolls away.
   const jumpedTo = useRef(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!page) return;
     const follow = () => {
       if (jumpedTo.current !== null && Math.abs(window.scrollY - jumpedTo.current) < 100) return;
@@ -2637,23 +2688,34 @@ function MockView({
       centre.observe(grid); // reports once straight away
     return () => centre.disconnect();
   }, [currentQuestionIndex, shownExam]);
+  // Refs, because 連續播放 keeps calling the jumpToQuestion it started with.
+  const shownPage = useRef(pageIndex);
+  const jumpingTo = useRef(null);
   function jumpToQuestion(index) {
-    // The question may be on another page, so that page has to be on screen first.
-    flushSync(() => {
-      setCurrentQuestionIndex(index);
-      openPage(pages.findIndex((item) => item.rows.some((row) => row.index === index)));
-    });
+    const next = pages.findIndex((item) => item.rows.some((row) => row.index === index));
+    if (next !== shownPage.current) return turnPage(next, index);
+    setCurrentQuestionIndex(index);
+    scrollToQuestion(index);
+  }
+  function scrollToQuestion(index) {
     // Not smooth: the page changing height underneath cancels a smooth scroll part-way.
     questionAnchor(index)?.scrollIntoView({ block: "start" });
     jumpedTo.current = window.scrollY;
   }
-  function turnPage(next) {
-    flushSync(() => {
-      setCurrentQuestionIndex(pages[next].rows[0].index);
+  function turnPage(next, question = null) {
+    jumpingTo.current = question;
+    slide(next - shownPage.current, () => {
+      addTransitionType("turn"); // keeps the answer card out of the slide
+      setCurrentQuestionIndex(question ?? pages[next].rows[0].index);
       openPage(next);
     });
-    document.getElementById("exam-page")?.scrollIntoView({ block: "start" });
   }
+  useLayoutEffect(() => {
+    if (shownPage.current === pageIndex) return;
+    shownPage.current = pageIndex;
+    if (jumpingTo.current !== null) scrollToQuestion(jumpingTo.current);
+    else document.getElementById("exam-page")?.scrollIntoView({ block: "start" });
+  }, [pageIndex]);
   // 連續播放: the real recording does not wait for a click between questions.
   const [playing, setPlaying] = useState(false);
   const stopPlaying = useRef(null);
@@ -2716,42 +2778,44 @@ function MockView({
       submittedEarly: answeredCount < questions.length,
       completedAt,
     });
-    updatePage((current) => ({
-      ...current,
-      examId: null,
-      answers: {},
-      startedAt: null,
-      review: {
-        examId: exam.id,
-        answers,
-        score,
-        seconds: finishedSeconds,
-        completedAt,
-      },
-      examPage: 0,
-      scrollY: 0,
-    }));
-    window.scrollTo(0, 0);
+    slide(1, () =>
+      updatePage((current) => ({
+        ...current,
+        examId: null,
+        answers: {},
+        startedAt: null,
+        review: {
+          examId: exam.id,
+          answers,
+          score,
+          seconds: finishedSeconds,
+          completedAt,
+        },
+        examPage: 0,
+        scrollY: 0,
+      })),
+    );
   }
   // Reopen a stored paper. The review screen already renders from nothing but
   // {examId, answers, score, seconds}, so a past attempt needs no separate view.
   function openAttempt(result) {
-    updatePage((current) => ({
-      ...current,
-      examId: null,
-      answers: {},
-      startedAt: null,
-      review: {
-        examId: result.assessmentId,
-        answers: result.answers || {},
-        score: result.score,
-        seconds: Number(result.seconds) || 0,
-        completedAt: result.completedAt,
-      },
-      examPage: 0,
-      scrollY: 0,
-    }));
-    window.scrollTo(0, 0);
+    slide(1, () =>
+      updatePage((current) => ({
+        ...current,
+        examId: null,
+        answers: {},
+        startedAt: null,
+        review: {
+          examId: result.assessmentId,
+          answers: result.answers || {},
+          score: result.score,
+          seconds: Number(result.seconds) || 0,
+          completedAt: result.completedAt,
+        },
+        examPage: 0,
+        scrollY: 0,
+      })),
+    );
   }
   function cancelExam() {
     if (
@@ -2759,26 +2823,28 @@ function MockView({
       !window.confirm("確定要取消本次作答嗎？目前答案會被清除，且不會留下成績。")
     )
       return;
-    updatePage((current) => ({
-      ...current,
-      examId: null,
-      answers: {},
-      startedAt: null,
-      review: null,
-      examPage: 0,
-      scrollY: 0,
-    }));
-    window.scrollTo(0, 0);
+    slide(-1, () =>
+      updatePage((current) => ({
+        ...current,
+        examId: null,
+        answers: {},
+        startedAt: null,
+        review: null,
+        examPage: 0,
+        scrollY: 0,
+      })),
+    );
   }
   function leaveReview() {
-    updatePage((current) => ({
-      ...current,
-      review: null,
-      answers: {},
-      examPage: 0,
-      scrollY: 0,
-    }));
-    window.scrollTo(0, 0);
+    slide(-1, () =>
+      updatePage((current) => ({
+        ...current,
+        review: null,
+        answers: {},
+        examPage: 0,
+        scrollY: 0,
+      })),
+    );
   }
   const pageHead = page && (
     <div className="exam-page-head" id="exam-page">
@@ -2844,83 +2910,85 @@ function MockView({
                 結束練習
               </button>
             </ExamAnswerCard>
-            <div className="exam-sheet">
-              {pageHead}
-              {passageGroups(page.rows).map((group) => {
-                const first = drillRows[group.rows[0].index];
-                return (
-                  <div key={first.question.id} className="exam-group">
-                    <p className="exam-instruction">
-                      <b lang="ja">{first.question.type}</b>　{first.examTitle}
-                    </p>
-                    <PassageGroup passage={group.passage}>
-                      {group.rows.map(({ question, index }) => {
-                        const row = drillRows[index];
-                        const choice = drillAnswers[index];
-                        const hidden = question.heard && choice === undefined;
-                        return (
-                          <fieldset key={question.id} id={`exam-question-${index + 1}`}>
-                            {question.audioText && (
-                              <ExampleAudio
-                                text={question.audioText}
-                                settings={settings}
-                                label="聽力音檔"
-                              />
-                            )}
-                            <legend lang="ja">
-                              {index + 1}. {hidden ? HEARD_ONLY : question.prompt}
-                            </legend>
-                            <div className="option-grid" lang="ja">
-                              {question.options.map((option, optionIndex) => (
-                                <label
-                                  key={`${option}-${optionIndex}`}
-                                  className={optionState(optionIndex, choice, question.answer)}
-                                >
-                                  <input
-                                    type="radio"
-                                    name={`drill-${index}`}
-                                    checked={choice === optionIndex}
-                                    disabled={choice !== undefined}
-                                    onChange={() => answerDrill(index, optionIndex)}
-                                  />
-                                  <span>{optionIndex + 1}</span>
-                                  {!hidden && option}
-                                </label>
-                              ))}
-                            </div>
-                            {choice !== undefined && (
-                              <div className="drill-feedback" role="status">
-                                <strong className={choice === question.answer ? "pass" : "fail"}>
-                                  {choice === question.answer
-                                    ? row.cleared
-                                      ? "連續答對三次，這題過關了"
-                                      : row.due
-                                        ? "答對了" // the record is still being saved
-                                        : `答對了，連續 ${row.streak} 次；${reviewDate(row.dueAt)}再考一次`
-                                    : "這題明天會再出現，先看解析。"}
-                                </strong>
-                                <ListeningScript text={question.audioText} />
-                                <p className="answer-explanation">
-                                  中文解析：{question.explanationZh}
-                                </p>
+            <Slide key={pageIndex}>
+              <div className="exam-sheet">
+                {pageHead}
+                {passageGroups(page.rows).map((group) => {
+                  const first = drillRows[group.rows[0].index];
+                  return (
+                    <div key={first.question.id} className="exam-group">
+                      <p className="exam-instruction">
+                        <b lang="ja">{first.question.type}</b>　{first.examTitle}
+                      </p>
+                      <PassageGroup passage={group.passage}>
+                        {group.rows.map(({ question, index }) => {
+                          const row = drillRows[index];
+                          const choice = drillAnswers[index];
+                          const hidden = question.heard && choice === undefined;
+                          return (
+                            <fieldset key={question.id} id={`exam-question-${index + 1}`}>
+                              {question.audioText && (
+                                <ExampleAudio
+                                  text={question.audioText}
+                                  settings={settings}
+                                  label="聽力音檔"
+                                />
+                              )}
+                              <legend lang="ja">
+                                {index + 1}. {hidden ? HEARD_ONLY : question.prompt}
+                              </legend>
+                              <div className="option-grid" lang="ja">
+                                {question.options.map((option, optionIndex) => (
+                                  <label
+                                    key={`${option}-${optionIndex}`}
+                                    className={optionState(optionIndex, choice, question.answer)}
+                                  >
+                                    <input
+                                      type="radio"
+                                      name={`drill-${index}`}
+                                      checked={choice === optionIndex}
+                                      disabled={choice !== undefined}
+                                      onChange={() => answerDrill(index, optionIndex)}
+                                    />
+                                    <span>{optionIndex + 1}</span>
+                                    {!hidden && option}
+                                  </label>
+                                ))}
                               </div>
-                            )}
-                          </fieldset>
-                        );
-                      })}
-                    </PassageGroup>
+                              {choice !== undefined && (
+                                <div className="drill-feedback" role="status">
+                                  <strong className={choice === question.answer ? "pass" : "fail"}>
+                                    {choice === question.answer
+                                      ? row.cleared
+                                        ? "連續答對三次，這題過關了"
+                                        : row.due
+                                          ? "答對了" // the record is still being saved
+                                          : `答對了，連續 ${row.streak} 次；${reviewDate(row.dueAt)}再考一次`
+                                      : "這題明天會再出現，先看解析。"}
+                                  </strong>
+                                  <ListeningScript text={question.audioText} />
+                                  <p className="answer-explanation">
+                                    中文解析：{question.explanationZh}
+                                  </p>
+                                </div>
+                              )}
+                            </fieldset>
+                          );
+                        })}
+                      </PassageGroup>
+                    </div>
+                  );
+                })}
+                {pageNav}
+                {pageIndex === pages.length - 1 && (
+                  <div className="exam-actions">
+                    <button className="primary" type="button" onClick={leaveDrill}>
+                      {left ? `結束練習（還有 ${left} 題未答）` : "完成練習"}
+                    </button>
                   </div>
-                );
-              })}
-              {pageNav}
-              {pageIndex === pages.length - 1 && (
-                <div className="exam-actions">
-                  <button className="primary" type="button" onClick={leaveDrill}>
-                    {left ? `結束練習（還有 ${left} 題未答）` : "完成練習"}
-                  </button>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
+            </Slide>
           </div>
         )}
       </section>
@@ -2964,50 +3032,52 @@ function MockView({
               返回模考列表
             </button>
           </ExamAnswerCard>
-        <div className="exam-review">
-          {pageHead}
-          {passageGroups(page.rows).map((group) => (
-            <PassageGroup key={group.rows[0].index} passage={group.passage} className="review-item">
-              {group.rows.map(({ question, index }) => (
-                <article key={question.id} id={`exam-question-${index + 1}`}>
-                  <span>
-                    {question.type} · 問題 {index + 1}
-                    {reviewAnswers[index] === undefined ? " · 未作答" : ""}
-                  </span>
-                  <h3 lang="ja">{question.prompt}</h3>
-                  {question.audioText && (
-                    <ExampleAudio
-                      text={question.audioText}
-                      settings={settings}
-                      label="聽力音檔"
-                    />
-                  )}
-                  <ol className="option-grid" lang="ja">
-                    {question.options.map((option, optionIndex) => (
-                      <li
-                        key={`${option}-${optionIndex}`}
-                        className={
-                          optionIndex === question.answer
-                            ? "correct"
-                            : optionIndex === reviewAnswers[index]
-                              ? "wrong"
-                              : ""
-                        }
-                      >
-                        {option}
-                      </li>
-                    ))}
-                  </ol>
-                  <ListeningScript text={question.audioText} />
-                  <p className="answer-explanation">
-                    中文解析：{question.explanationZh}
-                  </p>
-                </article>
-              ))}
-            </PassageGroup>
-          ))}
-          {pageNav}
-        </div>
+        <Slide key={pageIndex}>
+          <div className="exam-review">
+            {pageHead}
+            {passageGroups(page.rows).map((group) => (
+              <PassageGroup key={group.rows[0].index} passage={group.passage} className="review-item">
+                {group.rows.map(({ question, index }) => (
+                  <article key={question.id} id={`exam-question-${index + 1}`}>
+                    <span>
+                      {question.type} · 問題 {index + 1}
+                      {reviewAnswers[index] === undefined ? " · 未作答" : ""}
+                    </span>
+                    <h3 lang="ja">{question.prompt}</h3>
+                    {question.audioText && (
+                      <ExampleAudio
+                        text={question.audioText}
+                        settings={settings}
+                        label="聽力音檔"
+                      />
+                    )}
+                    <ol className="option-grid" lang="ja">
+                      {question.options.map((option, optionIndex) => (
+                        <li
+                          key={`${option}-${optionIndex}`}
+                          className={
+                            optionIndex === question.answer
+                              ? "correct"
+                              : optionIndex === reviewAnswers[index]
+                                ? "wrong"
+                                : ""
+                          }
+                        >
+                          {option}
+                        </li>
+                      ))}
+                    </ol>
+                    <ListeningScript text={question.audioText} />
+                    <p className="answer-explanation">
+                      中文解析：{question.explanationZh}
+                    </p>
+                  </article>
+                ))}
+              </PassageGroup>
+            ))}
+            {pageNav}
+          </div>
+        </Slide>
         </div>
       </section>
     );
@@ -3064,72 +3134,74 @@ function MockView({
             </p>
           )}
         </div>
-          <div className="exam-sheet">
-          {pageHead}
-          {page.section === "聴解" && !playing && (
-            <div className="listen-through">
-              <button className="primary" type="button" onClick={playFromHere}>
-                ▶ 從這裡連續播放
+          <Slide key={pageIndex}>
+            <div className="exam-sheet">
+            {pageHead}
+            {page.section === "聴解" && !playing && (
+              <div className="listen-through">
+                <button className="primary" type="button" onClick={playFromHere}>
+                  ▶ 從這裡連續播放
+                </button>
+                <span>像正式考試一樣一題接一題，每題播完留 10 秒作答，會自動翻到下一題。</span>
+              </div>
+            )}
+            {passageGroups(page.rows).map((group) => {
+              const first = group.rows[0];
+              return (
+              <div key={first.index} className="exam-group">
+                {(first.index === page.rows[0].index ||
+                  first.question.instruction !== questions[first.index - 1].instruction) && (
+                  <p className="exam-instruction" lang="ja">
+                    {page.name !== first.question.type && <b>{first.question.type}　</b>}
+                    {first.question.instruction}
+                  </p>
+                )}
+              <PassageGroup passage={group.passage}>
+                {group.rows.map(({ question, index }) => (
+                  <fieldset key={question.id} id={`exam-question-${index + 1}`}>
+                    {question.audioText && !playing && (
+                      <ExampleAudio
+                        text={question.audioText}
+                        settings={examSettings}
+                        label="聴解音声"
+                      />
+                    )}
+                    <legend lang="ja">
+                      {index + 1}. {question.heard ? HEARD_ONLY : question.prompt}
+                    </legend>
+                    <div className="option-grid" lang="ja">
+                      {question.options.map((option, optionIndex) => (
+                        <label key={`${option}-${optionIndex}`}>
+                          <input
+                            type="radio"
+                            name={`q${index}`}
+                            checked={answers[index] === optionIndex}
+                            onChange={() => answerQuestion(index, optionIndex)}
+                          />
+                          <span>{optionIndex + 1}</span>
+                          {!question.heard && option}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                ))}
+              </PassageGroup>
+              </div>
+              );
+            })}
+            {pageNav}
+            {pageIndex === pages.length - 1 && (
+            <div className="exam-actions">
+              <button className="primary" type="button" onClick={finish}>
+                {unansweredCount ? "提前交卷" : "答案を提出する（交卷）"}
               </button>
-              <span>像正式考試一樣一題接一題，每題播完留 10 秒作答，會自動翻到下一題。</span>
             </div>
-          )}
-          {passageGroups(page.rows).map((group) => {
-            const first = group.rows[0];
-            return (
-            <div key={first.index} className="exam-group">
-              {(first.index === page.rows[0].index ||
-                first.question.instruction !== questions[first.index - 1].instruction) && (
-                <p className="exam-instruction" lang="ja">
-                  {page.name !== first.question.type && <b>{first.question.type}　</b>}
-                  {first.question.instruction}
-                </p>
-              )}
-            <PassageGroup passage={group.passage}>
-              {group.rows.map(({ question, index }) => (
-                <fieldset key={question.id} id={`exam-question-${index + 1}`}>
-                  {question.audioText && !playing && (
-                    <ExampleAudio
-                      text={question.audioText}
-                      settings={examSettings}
-                      label="聴解音声"
-                    />
-                  )}
-                  <legend lang="ja">
-                    {index + 1}. {question.heard ? HEARD_ONLY : question.prompt}
-                  </legend>
-                  <div className="option-grid" lang="ja">
-                    {question.options.map((option, optionIndex) => (
-                      <label key={`${option}-${optionIndex}`}>
-                        <input
-                          type="radio"
-                          name={`q${index}`}
-                          checked={answers[index] === optionIndex}
-                          onChange={() => answerQuestion(index, optionIndex)}
-                        />
-                        <span>{optionIndex + 1}</span>
-                        {!question.heard && option}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              ))}
-            </PassageGroup>
+            )}
+            <p className="answer-count">
+              已答：{answeredCount} / {totalQuestions}，未答：{unansweredCount}
+            </p>
             </div>
-            );
-          })}
-          {pageNav}
-          {pageIndex === pages.length - 1 && (
-          <div className="exam-actions">
-            <button className="primary" type="button" onClick={finish}>
-              {unansweredCount ? "提前交卷" : "答案を提出する（交卷）"}
-            </button>
-          </div>
-          )}
-          <p className="answer-count">
-            已答：{answeredCount} / {totalQuestions}，未答：{unansweredCount}
-          </p>
-          </div>
+          </Slide>
           </div>
         </div>
       </section>
@@ -3205,18 +3277,19 @@ function MockView({
                 {x.threshold}
               </p>
               <button
-                onClick={() => {
-                  updatePage((current) => ({
-                    ...current,
-                    examId: x.id,
-                    answers: {},
-                    startedAt: Date.now(),
-                    examPage: 0,
-                    review: null,
-                    scrollY: 0,
-                  }));
-                  window.scrollTo(0, 0);
-                }}
+                onClick={() =>
+                  slide(1, () =>
+                    updatePage((current) => ({
+                      ...current,
+                      examId: x.id,
+                      answers: {},
+                      startedAt: Date.now(),
+                      examPage: 0,
+                      review: null,
+                      scrollY: 0,
+                    })),
+                  )
+                }
               >
                 {attempts.length ? "再作答一次" : "開始作答"}
               </button>
@@ -3591,7 +3664,7 @@ function ProgressView({
         <div className="progress-bar">
           <i style={{ width: `${report.rate}%` }} />
         </div>
-        <p>
+        <p key={selected} className="appear">
           原訂累積：單字 {report.planned.vocabulary}、文法{" "}
           {report.planned.grammar}；當月新增教材{" "}
           {report.newTotal.toLocaleString()} 項。
@@ -4063,6 +4136,12 @@ export default function App() {
     [updatePage],
   );
   const view = session.view;
+  // 模考 holds several screens; opening or leaving a paper moves like changing page.
+  const { drill, review, examId } = session.pages.mock;
+  const screen =
+    view === "mock"
+      ? `mock-${drill?.keys?.length ? "drill" : review ? "review" : examId || "list"}`
+      : view;
   // The month chosen in 分科練習. Everything else runs off unlockedThrough.
   const viewPeriod = session.viewPeriod;
   const dailyPace = useMemo(
@@ -4087,9 +4166,11 @@ export default function App() {
   // An exam or review left open stays as it was underneath.
   function startDrill() {
     const keys = drillQueue(weak.due).map((row) => row.question.id);
-    pageActions.mock((current) => ({ ...current, drill: { keys, page: 0, picked: {} }, scrollY: 0 }));
-    if (view === "mock") window.scrollTo(0, 0);
-    else setView("mock");
+    const open = () =>
+      pageActions.mock((current) => ({ ...current, drill: { keys, page: 0, picked: {} }, scrollY: 0 }));
+    if (view === "mock") return slide(1, open);
+    open();
+    setView("mock");
   }
   function goMedia(type, selected = 0) {
     pageActions.media((current) => ({
@@ -4161,7 +4242,10 @@ export default function App() {
       return;
     }
     if (!above) window.history.pushState({ aboveHome: true }, "");
-    const goHome = () => setView("today");
+    // React never animates inside popstate, so step out of it, unless the browser
+    // has already played its own back animation.
+    const goHome = (event) =>
+      event.hasUAVisualTransition ? setView("today") : setTimeout(() => setView("today"));
     window.addEventListener("popstate", goHome);
     return () => window.removeEventListener("popstate", goHome);
   }, [sessionReady, view, setView]);
@@ -4169,7 +4253,7 @@ export default function App() {
   useLayoutEffect(() => {
     if (!sessionReady || session.pages[view]?.scrollY === null) return;
     window.scrollTo(0, Number(session.pages[view]?.scrollY) || 0);
-  }, [sessionReady, view]);
+  }, [sessionReady, screen]);
   useEffect(() => {
     let previousY = window.scrollY;
     const update = () => {
@@ -4219,7 +4303,7 @@ export default function App() {
       />
       <div className="app-body">
         <main className={session.pages[view]?.scrollY === 0 ? "from-top" : undefined}>
-          <ViewTransition key={view} enter="page-in" exit="page-out" default="none">
+          <Slide key={screen}>
             {view === "today" && (
               <TodayView
                 data={data}
@@ -4304,7 +4388,7 @@ export default function App() {
                 }}
               />
             )}
-          </ViewTransition>
+          </Slide>
         </main>
       </div>
       <nav className="bottom-nav">
