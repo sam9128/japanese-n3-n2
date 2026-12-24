@@ -97,9 +97,6 @@ a {
   transform: translateY(-100%);
   box-shadow: none;
 }
-.topbar-collapsed .exam-control-bar {
-  top: 0;
-}
 .brand {
   border: 0;
   background: none;
@@ -1633,72 +1630,8 @@ a {
   color: var(--caption);
   margin: 4px 0 10px;
 }
-.drill-bar {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 18px;
-  margin-bottom: 16px;
-  background: var(--fill);
-  color: #fff;
-}
-.drill-bar span {
-  font-size: 12px;
-  opacity: 0.88;
-}
-.drill-bar button {
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  background: transparent;
-  color: #fff;
-  padding: 7px 14px;
-  cursor: pointer;
-}
-.drill-card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  padding: 22px;
-}
-.drill-card > span {
-  font-size: 12px;
-  color: var(--moss);
-  letter-spacing: 0.12em;
-}
-.drill-card h3 {
-  font: 700 18px "Noto Serif JP";
-  margin: 6px 0 12px;
-}
-.drill-options {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-.drill-options button {
-  width: 100%;
-  text-align: left;
-  padding: 11px 14px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: inherit;
-  cursor: pointer;
-}
-.drill-options button:not(:disabled):hover {
-  border-color: var(--green);
-}
-.drill-options button.correct {
-  border-color: var(--green);
-  background: var(--ok-bg);
-}
-.drill-options button.wrong {
-  border-color: var(--red);
-  background: var(--bad-bg);
-}
 .drill-feedback {
-  margin-top: 16px;
-  border-top: 1px solid var(--line);
-  padding-top: 14px;
+  margin-top: 14px;
 }
 .drill-feedback strong.pass {
   color: var(--green);
@@ -1706,20 +1639,13 @@ a {
 .drill-feedback strong.fail {
   color: var(--red);
 }
-.drill-feedback p {
-  font-size: 13px;
-  margin: 8px 0 12px;
+.exam-sheet .option-grid > label.correct {
+  background: var(--ok-bg);
+  color: var(--ok-text);
 }
-@media (max-width: 760px) {
-  /* One column on a phone: the label, the count and the 結束練習 button each get
-     a full-width row rather than being squeezed side by side. */
-  .drill-bar {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-  .drill-card {
-    padding: 16px;
-  }
+.exam-sheet .option-grid > label.wrong {
+  background: var(--bad-bg);
+  color: var(--bad-text);
 }
 .attempt-log {
   margin-top: 16px;
@@ -1795,66 +1721,6 @@ a {
   margin-top: 20px;
   color: var(--green);
 }
-.exam-control-bar {
-  position: sticky;
-  top: 72px;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 14px;
-  padding: 12px 14px;
-  background: color-mix(in srgb, var(--surface) 96%, transparent);
-  border: 1px solid var(--line);
-  box-shadow: 0 10px 28px rgba(34, 55, 43, 0.08);
-  backdrop-filter: blur(10px);
-}
-.exam-control-bar button {
-  border: 1px solid var(--green);
-  background: var(--surface);
-  color: var(--green);
-  padding: 10px 16px;
-  cursor: pointer;
-}
-/* The answer card holds this one, except on a phone held upright. */
-.exam-control-bar .exam-cancel {
-  display: none;
-}
-.exam-control-title {
-  flex: 1;
-}
-.exam-control-title strong,
-.exam-control-title span {
-  display: block;
-}
-.exam-control-title strong {
-  color: var(--green);
-  font: 700 18px "Noto Serif JP";
-}
-.exam-control-title span {
-  margin-top: 2px;
-  color: var(--caption);
-  font-size: 12px;
-}
-.exam-control-clock {
-  min-width: 82px;
-  padding: 10px 14px;
-  background: var(--fill);
-  color: #fff;
-  text-align: center;
-  font-weight: 700;
-}
-.exam-control-clock small {
-  display: block;
-  font-size: 12px;
-  font-weight: 400;
-}
-.exam-control-clock.over {
-  background: #a85043;
-}
-.exam-mobile-answer-strip {
-  display: none;
-}
 .exam-layout {
   display: grid;
   grid-template-columns: 296px minmax(0, 1fr);
@@ -1862,7 +1728,7 @@ a {
   gap: 18px;
 }
 .exam-answer-card {
-  --card-top: 150px;
+  --card-top: 84px;
   position: sticky;
   top: var(--card-top);
   display: flex;
@@ -1872,10 +1738,6 @@ a {
   border: 1px solid var(--line);
   padding: 18px;
   box-shadow: 0 10px 35px rgba(34, 55, 43, 0.04);
-}
-/* Below the bar with the clock, which the review does not have. */
-.mock-exam-section .exam-answer-card {
-  --card-top: 166px;
 }
 .answer-card-head {
   display: flex;
@@ -1892,6 +1754,23 @@ a {
 .answer-card-head > strong {
   color: var(--caption);
   font-size: 12px;
+}
+.answer-card-clock {
+  flex: none;
+  padding: 7px 12px;
+  background: var(--fill);
+  color: #fff;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.answer-card-clock small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
+.answer-card-clock.over {
+  background: #a85043;
 }
 .answer-card-stats {
   display: grid;
@@ -1937,10 +1816,6 @@ a {
 }
 .answer-card-grid button.on-page {
   border-bottom: 3px solid var(--moss);
-}
-/* The bar above the exam already counts answered and unanswered. */
-.mock-exam-section .answer-card-stats {
-  display: none;
 }
 .answer-card-grid button {
   min-height: 29px;
@@ -1994,10 +1869,17 @@ a {
   color: var(--caption);
   font-size: 12px;
 }
-.answer-card-action {
+.answer-card-actions {
   flex: none;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
   margin-top: 13px;
-  padding: 10px 16px;
+}
+.answer-card-actions button {
+  margin: 0;
+  padding: 10px 8px;
   border: 1px solid var(--green);
   background: var(--surface);
   color: var(--green);
@@ -2015,31 +1897,32 @@ a {
   .exam-answer-card {
     padding: 8px 12px;
   }
-  .exam-control-bar {
-    padding: 4px 12px;
-  }
-  .exam-control-bar button,
-  .exam-control-clock,
-  .answer-card-action {
-    padding-block: 5px;
-  }
-  .answer-card-action {
-    min-height: 36px;
-    margin-top: 6px;
-  }
-  .mock-exam-section .exam-answer-card {
-    --card-top: 140px;
-  }
-  .topbar-collapsed .mock-exam-section .exam-answer-card {
-    --card-top: 68px;
-  }
-  .review-layout > .exam-answer-card {
-    --card-top: 82px;
-  }
-  .topbar-collapsed .review-layout > .exam-answer-card {
+  .topbar-collapsed .exam-answer-card {
     --card-top: 10px;
   }
-  .answer-card-head,
+  .answer-card-actions {
+    margin-top: 6px;
+  }
+  .answer-card-actions button {
+    min-height: 36px;
+    padding-block: 5px;
+  }
+  .answer-card-head {
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .answer-card-head h3 {
+    margin: 0;
+    font-size: 15px;
+  }
+  .answer-card-clock {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 2px 8px;
+  }
+  .answer-card-head .eyebrow,
+  .answer-card-head:not(:has(.answer-card-clock)),
   .answer-card-legend {
     display: none;
   }
@@ -2064,7 +1947,7 @@ a {
   justify-content: space-between;
   align-items: baseline;
   gap: 4px 16px;
-  scroll-margin-top: 166px;
+  scroll-margin-top: 90px;
 }
 .exam-page-head h2 {
   margin: 0;
@@ -2103,7 +1986,7 @@ a {
   border: 0;
   border-bottom: 1px solid var(--line);
   padding: 18px 0;
-  scroll-margin-top: 132px;
+  scroll-margin-top: 90px;
 }
 .primary,
 .assessment-grid button:hover {
@@ -2732,133 +2615,82 @@ a {
   .bottom-nav span {
     display: block;
   }
-  .exam-control-bar .exam-cancel {
-    display: block;
-  }
-  .exam-control-bar {
-    top: 60px;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    gap: 3px;
-    padding: 3px 6px;
-    margin: 0 -4px 8px;
-  }
-  .topbar-collapsed .exam-control-bar {
-    top: 0;
-  }
-  .exam-control-title {
-    grid-column: auto;
-    order: 0;
-    min-width: 0;
-  }
-  .exam-control-title strong {
-    display: none;
-  }
-  .exam-control-title span {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    font-size: 12px;
-  }
-  .exam-control-bar button {
-    width: auto;
-    min-width: 48px;
-    height: 36px;
-    margin: 0;
-    padding: 0 8px;
-    font-size: 12px;
-    line-height: 1;
-  }
-  .exam-control-clock {
-    min-width: 48px;
-    height: 36px;
-    display: flex;
-    gap: 4px;
-    align-items: center;
-    justify-content: center;
-    padding: 0 6px;
-    margin: 0;
-    font-size: 12px;
-    line-height: 1;
-  }
-  .exam-mobile-answer-strip {
-    display: block;
-    grid-column: 1/-1;
-    min-width: 0;
-    max-width: 100%;
-    overflow: hidden;
-  }
-  .exam-mobile-answer-strip .exam-answer-card {
-    position: static;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    padding: 0;
-    margin: 0;
-    border: 0;
-    box-shadow: none;
-    background: transparent;
-    overflow: hidden;
-  }
   .exam-layout,
   .exam-review {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
   }
-  .review-layout > .exam-answer-card {
-    top: 60px;
+  /* One row above the numbers: the button, the counts, the clock, 交卷. */
+  .exam-answer-card {
+    --card-top: 60px;
     z-index: 5;
     min-width: 0;
     padding: 6px;
     flex-flow: row wrap;
     align-items: center;
-    gap: 3px 8px;
+    gap: 3px 6px;
   }
-  /* The same row the exam has above its numbers: the button, then the counts. */
-  .answer-card-action {
-    order: -2;
+  .topbar-collapsed .exam-answer-card {
+    --card-top: 0px;
+  }
+  .answer-card-head,
+  .answer-card-actions {
+    display: contents;
+  }
+  .answer-card-actions button,
+  .answer-card-clock {
+    order: -4;
     height: 36px;
-    margin: 0;
     padding: 0 8px;
     font-size: 12px;
   }
-  .review-layout .answer-card-stats {
-    order: -1;
+  .answer-card-stats {
+    order: -3;
     display: flex;
     flex: 1;
-    gap: 10px;
+    gap: 8px;
+    min-width: 0;
     margin: 0;
+    overflow: hidden;
+    white-space: nowrap;
   }
-  .review-layout .answer-card-stats article {
+  .answer-card-stats article {
     display: flex;
     align-items: baseline;
     gap: 4px;
     padding: 0;
     background: none;
   }
-  .review-layout .answer-card-stats strong {
+  .answer-card-stats strong {
     margin: 0;
     font-size: 14px;
   }
-  .review-layout .answer-card-grid {
+  .answer-card-clock {
+    order: -2;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .answer-card-actions .primary {
+    order: -1;
+  }
+  .answer-card-grid {
     flex: 0 0 100%;
   }
-  .topbar-collapsed .review-layout > .exam-answer-card {
-    top: 0;
-  }
-  .exam-group,
-  .review-item,
-  .review-item article {
-    scroll-margin-top: 192px;
+  .exam-layout .exam-group,
+  .exam-layout .exam-sheet fieldset,
+  .exam-layout .review-item,
+  .exam-layout .review-item article {
+    scroll-margin-top: 180px;
   }
   .type-bars button {
     min-height: 44px;
   }
-  .mock-exam-section .exam-layout > .exam-answer-card {
-    display: none;
-  }
-  .answer-card-head,
-  .answer-card-stats,
+  /* No room for these; the limit is in the page's first line. */
+  .answer-card-head > div:first-child,
+  .answer-card-head > strong,
+  .mock-exam-section .answer-card-stats article:last-child,
+  .answer-card-clock:not(.over) small,
   .answer-card-legend,
   .mock-exam-section .exam-notice {
     display: none;
@@ -2879,9 +2711,6 @@ a {
     height: 34px;
     font-size: 12px;
     line-height: 1;
-  }
-  .mock-exam-section .exam-sheet fieldset {
-    scroll-margin-top: 192px;
   }
   .mock-exam-section .page-title {
     margin-bottom: 8px;
@@ -2920,7 +2749,7 @@ a {
     flex: 0 0 104px;
   }
   .exam-page-head {
-    scroll-margin-top: 192px;
+    scroll-margin-top: 180px;
   }
   .lesson-top button,
   .example-audio,
@@ -3151,7 +2980,7 @@ body {
   gap: 16px;
 }
 .exam-group {
-  scroll-margin-top: 166px;
+  scroll-margin-top: 90px;
 }
 .review-item,
 .review-item article {

@@ -2287,13 +2287,18 @@ function ExamAnswerCard({
   answeredCount,
   totalQuestions,
   unansweredCount,
+  title = "成績答題卡",
+  clock,
   children,
 }) {
-  const resultStats = mode === "review"
+  // "practice" hides the marks until the paper is handed in; "drill" marks each answer
+  // as it is given; "review" marks everything, a blank being wrong.
+  const graded = mode !== "practice";
+  const resultStats = graded
     ? questions.reduce(
         (stats, question, index) => {
           if (answers[index] === question.answer) stats.correct += 1;
-          else stats.wrong += 1;
+          else if (mode === "review" || answers[index] !== undefined) stats.wrong += 1;
           return stats;
         },
         { correct: 0, wrong: 0 },
@@ -2301,18 +2306,18 @@ function ExamAnswerCard({
     : null;
   return (
     <aside
-      className={`exam-answer-card ${mode === "review" ? "is-review" : ""}`}
+      className="exam-answer-card"
       aria-label={mode === "review" ? "成績答題卡" : "答題卡"}
     >
       <div className="answer-card-head">
         <div>
           <span className="eyebrow">ANSWER CARD</span>
-          <h3>{mode === "review" ? "成績答題卡" : "答題卡"}</h3>
+          <h3>{title}</h3>
         </div>
-        <strong>共 {totalQuestions} 題</strong>
+        {clock || <strong>共 {totalQuestions} 題</strong>}
       </div>
       <div className="answer-card-stats">
-        {mode === "review" ? (
+        {graded ? (
           <>
             <article>
               <span>正確</span>
@@ -2323,18 +2328,18 @@ function ExamAnswerCard({
               <strong>{resultStats.wrong}</strong>
             </article>
             <article>
-              <span>總題數</span>
-              <strong>{totalQuestions}</strong>
+              <span>{mode === "drill" ? "未答" : "總題數"}</span>
+              <strong>{mode === "drill" ? unansweredCount : totalQuestions}</strong>
             </article>
           </>
         ) : (
           <>
             <article>
-              <span>已答題</span>
+              <span>已答</span>
               <strong>{answeredCount}</strong>
             </article>
             <article>
-              <span>未答題</span>
+              <span>未答</span>
               <strong>{unansweredCount}</strong>
             </article>
             <article>
@@ -2352,8 +2357,9 @@ function ExamAnswerCard({
         {rows.map(({ question, index }) => {
           const hasAnswer = answers[index] !== undefined;
           const correct = answers[index] === question.answer;
+          const marked = mode === "review" || (graded && hasAnswer);
           const status =
-            mode === "review"
+            marked
               ? correct
                 ? "correct"
                 : "wrong"
@@ -2369,7 +2375,7 @@ function ExamAnswerCard({
               aria-current={currentIndex === index ? "true" : undefined}
               onClick={() => onJump?.(index)}
               aria-label={`第 ${index + 1} 題，${
-                mode === "review"
+                marked
                   ? correct
                     ? "正確"
                     : "錯誤"
@@ -2387,7 +2393,7 @@ function ExamAnswerCard({
         ))}
       </div>
       <div className="answer-card-legend">
-        {mode === "review" ? (
+        {graded ? (
           <>
             <span>
               <i className="correct" /> 正確
@@ -2407,7 +2413,7 @@ function ExamAnswerCard({
           </>
         )}
       </div>
-      {children}
+      <div className="answer-card-actions">{children}</div>
     </aside>
   );
 }
@@ -2520,8 +2526,19 @@ function MockView({
     () => new Map(weak.all.map((row) => [row.question.id, row])),
     [weak],
   );
-  const drill = pageState.drill;
-  async function answerDrill(row, choice) {
+  const drill = pageState.drill?.keys?.length ? pageState.drill : null;
+  // Laid out as a paper, so the drill gets the mock's pages, card and jumps.
+  const drillRows = useMemo(
+    () => (drill?.keys || []).map((key) => weakById.get(key)).filter(Boolean),
+    [drill?.keys, weakById],
+  );
+  const drillExam = useMemo(
+    () => ({ questions: drillRows.map((row) => row.question) }),
+    [drillRows],
+  );
+  async function answerDrill(index, choice) {
+    const row = drillRows[index];
+    setCurrentQuestionIndex(index);
     updatePage((current) => ({
       ...current,
       drill: {
@@ -2563,13 +2580,23 @@ function MockView({
   }, [startedAt]);
   useEffect(() => {
     setCurrentQuestionIndex(0);
-  }, [exam?.id, review?.examId]);
+  }, [exam?.id, review?.examId, drill?.keys]);
   const seconds = startedAt
     ? Math.max(0, Math.floor((clock - startedAt) / 1000))
     : Number(review?.seconds) || 0;
-  const shownExam = drill?.keys?.length ? null : (review && reviewExam) || exam;
+  const shownExam = drill ? drillExam : (review && reviewExam) || exam;
   const pages = useMemo(() => examPages(shownExam), [shownExam]);
-  const pageIndex = Math.min(Number(pageState.examPage) || 0, Math.max(0, pages.length - 1));
+  const pageIndex = Math.min(
+    Number(drill ? drill.page : pageState.examPage) || 0,
+    Math.max(0, pages.length - 1),
+  );
+  // The drill keeps its own page: a paper left open underneath stays where it was.
+  const openPage = (next) =>
+    updatePage((current) =>
+      current.drill?.keys?.length
+        ? { ...current, drill: { ...current.drill, page: next } }
+        : { ...current, examPage: next },
+    );
   const page = pages[pageIndex];
   // The answer card follows the reader: the question under the sticky bar is the current one.
   // A jump near the page end cannot reach that bar, so the jump holds until the reader scrolls away.
@@ -2609,10 +2636,7 @@ function MockView({
     // The question may be on another page, so that page has to be on screen first.
     flushSync(() => {
       setCurrentQuestionIndex(index);
-      updatePage((current) => ({
-        ...current,
-        examPage: pages.findIndex((item) => item.rows.some((row) => row.index === index)),
-      }));
+      openPage(pages.findIndex((item) => item.rows.some((row) => row.index === index)));
     });
     // Not smooth: the page changing height underneath cancels a smooth scroll part-way.
     questionAnchor(index)?.scrollIntoView({ block: "start" });
@@ -2621,7 +2645,7 @@ function MockView({
   function turnPage(next) {
     flushSync(() => {
       setCurrentQuestionIndex(pages[next].rows[0].index);
-      updatePage((current) => ({ ...current, examPage: next }));
+      openPage(next);
     });
     document.getElementById("exam-page")?.scrollIntoView({ block: "start" });
   }
@@ -2751,107 +2775,6 @@ function MockView({
     }));
     window.scrollTo(0, 0);
   }
-  if (drill?.keys?.length) {
-    const keys = drill.keys;
-    const index = Math.min(Number(drill.index) || 0, keys.length - 1);
-    const row = weakById.get(keys[index]);
-    const picked = drill.picked || {};
-    const answered = Object.keys(picked).length;
-    const clearedNow = keys.filter(
-      (key) => picked[key] !== undefined && picked[key] === weakById.get(key)?.question.answer,
-    ).length;
-    const finished = index >= keys.length - 1 && picked[keys[index]] !== undefined;
-    const choice = row ? picked[row.question.id] : undefined;
-    return (
-      <section>
-        <PageTitle
-          eyebrow="DRILL"
-          title="錯題複習"
-          text="月檢核、模考與分科練習答錯的題目；隔幾天再答一次，連續答對三次才移除。"
-        />
-        <div className="drill-bar">
-          <strong>
-            第 {index + 1} / {keys.length} 題
-          </strong>
-          <span>
-            本次已答 {answered} · 答對 {clearedNow}
-          </span>
-          <button type="button" onClick={leaveDrill}>
-            結束練習
-          </button>
-        </div>
-        {!row ? (
-          <Empty text="這一題的來源教材已不存在，請結束練習後重新開始。" />
-        ) : (
-          <article className="drill-card">
-            <span>
-              {row.section} · {row.examTitle}
-            </span>
-            <p className="exam-instruction">{row.question.type}</p>
-            <PassageGroup passage={row.question.passage}>
-            <h3 lang="ja">
-              {row.question.heard && choice === undefined
-                ? HEARD_ONLY
-                : row.question.prompt}
-            </h3>
-            {row.question.audioText && (
-              <ExampleAudio
-                text={row.question.audioText}
-                settings={settings}
-                label="聽力音檔"
-              />
-            )}
-            <ol className="drill-options option-grid" lang="ja">
-              {row.question.options.map((option, optionIndex) => (
-                <li key={`${option}-${optionIndex}`}>
-                  <button
-                    type="button"
-                    disabled={choice !== undefined}
-                    className={optionState(optionIndex, choice, row.question.answer)}
-                    onClick={() => answerDrill(row, optionIndex)}
-                  >
-                    {row.question.heard && choice === undefined
-                      ? optionIndex + 1
-                      : option}
-                  </button>
-                </li>
-              ))}
-            </ol>
-            {choice !== undefined && (
-              <div className="drill-feedback">
-                <strong className={choice === row.question.answer ? "pass" : "fail"}>
-                  {choice === row.question.answer
-                    ? row.cleared
-                      ? "連續答對三次，這題過關了"
-                      : row.due
-                        ? "答對了" // the record is still being saved
-                        : `答對了，連續 ${row.streak} 次；${reviewDate(row.dueAt)}再考一次`
-                    : "這題明天會再出現，先看解析。"}
-                </strong>
-                <ListeningScript text={row.question.audioText} />
-                <p>中文解析：{row.question.explanationZh}</p>
-                <button
-                  className="primary"
-                  type="button"
-                  onClick={() =>
-                    finished
-                      ? leaveDrill()
-                      : updatePage((current) => ({
-                          ...current,
-                          drill: { ...current.drill, index: index + 1 },
-                        }))
-                  }
-                >
-                  {finished ? "完成練習" : "下一題"}
-                </button>
-              </div>
-            )}
-            </PassageGroup>
-          </article>
-        )}
-      </section>
-    );
-  }
   const pageHead = page && (
     <div className="exam-page-head" id="exam-page">
       <h2 lang="ja">
@@ -2881,6 +2804,123 @@ function MockView({
       </button>
     </div>
   );
+  if (drill) {
+    const picked = drill.picked || {};
+    const drillAnswers = drillRows.map((row) => picked[row.question.id]);
+    const left = drillAnswers.filter((choice) => choice === undefined).length;
+    return (
+      <section>
+        <PageTitle
+          eyebrow="DRILL"
+          title="錯題複習"
+          text="月檢核、模考與分科練習答錯的題目；隔幾天再答一次，連續答對三次才移除。"
+        />
+        {!page ? (
+          <>
+            <Empty text="這些題目的來源教材已不存在，請結束練習後重新開始。" />
+            <button className="primary" type="button" onClick={leaveDrill}>
+              結束練習
+            </button>
+          </>
+        ) : (
+          <div className="exam-layout">
+            <ExamAnswerCard
+              questions={drillExam.questions}
+              answers={drillAnswers}
+              mode="drill"
+              title="錯題複習"
+              onJump={jumpToQuestion}
+              page={page}
+              currentIndex={currentQuestionIndex}
+              totalQuestions={drillRows.length}
+              unansweredCount={left}
+            >
+              <button type="button" onClick={leaveDrill}>
+                結束練習
+              </button>
+            </ExamAnswerCard>
+            <div className="exam-sheet">
+              {pageHead}
+              {passageGroups(page.rows).map((group) => {
+                const first = drillRows[group.rows[0].index];
+                return (
+                  <div key={first.question.id} className="exam-group">
+                    <p className="exam-instruction">
+                      <b lang="ja">{first.question.type}</b>　{first.examTitle}
+                    </p>
+                    <PassageGroup passage={group.passage}>
+                      {group.rows.map(({ question, index }) => {
+                        const row = drillRows[index];
+                        const choice = drillAnswers[index];
+                        const hidden = question.heard && choice === undefined;
+                        return (
+                          <fieldset key={question.id} id={`exam-question-${index + 1}`}>
+                            {question.audioText && (
+                              <ExampleAudio
+                                text={question.audioText}
+                                settings={settings}
+                                label="聽力音檔"
+                              />
+                            )}
+                            <legend lang="ja">
+                              {index + 1}. {hidden ? HEARD_ONLY : question.prompt}
+                            </legend>
+                            <div className="option-grid" lang="ja">
+                              {question.options.map((option, optionIndex) => (
+                                <label
+                                  key={`${option}-${optionIndex}`}
+                                  className={optionState(optionIndex, choice, question.answer)}
+                                >
+                                  <input
+                                    type="radio"
+                                    name={`drill-${index}`}
+                                    checked={choice === optionIndex}
+                                    disabled={choice !== undefined}
+                                    onChange={() => answerDrill(index, optionIndex)}
+                                  />
+                                  <span>{optionIndex + 1}</span>
+                                  {!hidden && option}
+                                </label>
+                              ))}
+                            </div>
+                            {choice !== undefined && (
+                              <div className="drill-feedback" role="status">
+                                <strong className={choice === question.answer ? "pass" : "fail"}>
+                                  {choice === question.answer
+                                    ? row.cleared
+                                      ? "連續答對三次，這題過關了"
+                                      : row.due
+                                        ? "答對了" // the record is still being saved
+                                        : `答對了，連續 ${row.streak} 次；${reviewDate(row.dueAt)}再考一次`
+                                    : "這題明天會再出現，先看解析。"}
+                                </strong>
+                                <ListeningScript text={question.audioText} />
+                                <p className="answer-explanation">
+                                  中文解析：{question.explanationZh}
+                                </p>
+                              </div>
+                            )}
+                          </fieldset>
+                        );
+                      })}
+                    </PassageGroup>
+                  </div>
+                );
+              })}
+              {pageNav}
+              {pageIndex === pages.length - 1 && (
+                <div className="exam-actions">
+                  <button className="primary" type="button" onClick={leaveDrill}>
+                    {left ? `結束練習（還有 ${left} 題未答）` : "完成練習"}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
+    );
+  }
   if (review && reviewExam) {
     const reviewQuestions = reviewExam.questions;
     const reviewAnswers = review.answers || {};
@@ -2915,7 +2955,7 @@ function MockView({
             totalQuestions={reviewTotal}
             unansweredCount={Math.max(0, reviewTotal - reviewAnswered)}
           >
-            <button className="answer-card-action" type="button" onClick={leaveReview}>
+            <button type="button" onClick={leaveReview}>
               返回模考列表
             </button>
           </ExamAnswerCard>
@@ -2967,6 +3007,7 @@ function MockView({
       </section>
     );
   }
+  const overTime = seconds > (exam?.durationMinutes ?? 0) * 60;
   if (exam)
     return (
       <section className="mock-exam-section">
@@ -2975,44 +3016,38 @@ function MockView({
           title={exam.title}
           text={`自編模擬試驗 · ${exam.durationMinutes} 分鐘 · ${exam.questionCount} 題 · 及格 ${exam.threshold} 分`}
         />
-        <div className="exam-control-bar" aria-label="模考作答狀態與操作">
-          {playing ? (
-            <button type="button" onClick={stopListening}>
-              ■ 停止連播
+        <div className="exam-layout">
+          <ExamAnswerCard
+            questions={questions}
+            answers={answers}
+            onJump={jumpToQuestion}
+            page={page}
+            currentIndex={currentQuestionIndex}
+            answeredCount={answeredCount}
+            totalQuestions={totalQuestions}
+            unansweredCount={unansweredCount}
+            title={exam.title}
+            clock={
+              <div className={`answer-card-clock${overTime ? " over" : ""}`}>
+                {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+                <small>{overTime ? "已超時" : `限 ${exam.durationMinutes} 分`}</small>
+              </div>
+            }
+          >
+            {playing ? (
+              <button type="button" onClick={stopListening}>
+                ■ 停止連播
+              </button>
+            ) : (
+              <button type="button" onClick={cancelExam}>
+                取消作答
+              </button>
+            )}
+            <button className="primary" type="button" onClick={finish}>
+              {unansweredCount ? "提前交卷" : "交卷"}
             </button>
-          ) : (
-            <button className="exam-cancel" type="button" onClick={cancelExam}>
-              取消作答
-            </button>
-          )}
-          <div className="exam-control-title">
-            <strong>{exam.title}</strong>
-            <span>
-              已答 {answeredCount} · 未答 {unansweredCount} · 共{" "}
-              {totalQuestions} 題
-            </span>
-          </div>
-          <div className={`exam-control-clock${seconds > exam.durationMinutes * 60 ? " over" : ""}`}>
-            {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
-            <small>{seconds > exam.durationMinutes * 60 ? "已超時" : `限 ${exam.durationMinutes} 分`}</small>
-          </div>
-          <button className="primary" type="button" onClick={finish}>
-            {unansweredCount ? "提前交卷" : "交卷"}
-          </button>
-          <div className="exam-mobile-answer-strip">
-            <ExamAnswerCard
-              questions={questions}
-              answers={answers}
-              mode="practice"
-              onJump={jumpToQuestion}
-              page={page}
-              currentIndex={currentQuestionIndex}
-              answeredCount={answeredCount}
-              totalQuestions={totalQuestions}
-              unansweredCount={unansweredCount}
-            />
-          </div>
-        </div>
+          </ExamAnswerCard>
+          <div>
         <div className="exam-notice">
           <b>受験上の注意</b>
           <p>
@@ -3024,21 +3059,6 @@ function MockView({
             </p>
           )}
         </div>
-        <div className="exam-layout">
-          <ExamAnswerCard
-            questions={questions}
-            answers={answers}
-            onJump={jumpToQuestion}
-            page={page}
-            currentIndex={currentQuestionIndex}
-            answeredCount={answeredCount}
-            totalQuestions={totalQuestions}
-            unansweredCount={unansweredCount}
-          >
-            <button className="answer-card-action" type="button" onClick={cancelExam}>
-              取消作答
-            </button>
-          </ExamAnswerCard>
           <div className="exam-sheet">
           {pageHead}
           {page.section === "聴解" && !playing && (
@@ -3104,7 +3124,8 @@ function MockView({
           <p className="answer-count">
             已答：{answeredCount} / {totalQuestions}，未答：{unansweredCount}
           </p>
-        </div>
+          </div>
+          </div>
         </div>
       </section>
     );
@@ -4061,7 +4082,7 @@ export default function App() {
   // An exam or review left open stays as it was underneath.
   function startDrill() {
     const keys = drillQueue(weak.due).map((row) => row.question.id);
-    pageActions.mock((current) => ({ ...current, drill: { keys, index: 0, picked: {} }, scrollY: 0 }));
+    pageActions.mock((current) => ({ ...current, drill: { keys, page: 0, picked: {} }, scrollY: 0 }));
     setView("mock");
     window.scrollTo(0, 0);
   }
