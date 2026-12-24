@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  ViewTransition,
+} from "react";
 import { flushSync } from "react-dom";
 import {
   formatPeriod,
@@ -177,22 +186,20 @@ function useUiSession(defaultPeriod) {
       }),
     [],
   );
-  const setView = useCallback(
-    (nextView) =>
+  const setView = useCallback((nextView) => {
+    const { scrollY } = window; // the updater runs later, once the new page renders
+    startTransition(() =>
       setSession((current) => ({
         ...current,
         view: nextView,
         pages: {
           ...current.pages,
-          [current.view]: {
-            ...current.pages[current.view],
-            scrollY: window.scrollY,
-          },
+          [current.view]: { ...current.pages[current.view], scrollY },
         },
         updatedAt: new Date().toISOString(),
       })),
-    [],
-  );
+    );
+  }, []);
   const setViewPeriod = useCallback(
     (viewPeriod) =>
       setSession((current) => ({
@@ -1936,10 +1943,8 @@ function MediaView({
     return () => window.removeEventListener("scroll", follow);
   }, [updatePage]);
   // Opened from another page at one particular question (see goMedia).
-  useEffect(() => {
-    if (pageState.scrollY !== null) return;
-    const frame = requestAnimationFrame(() => goToLesson(shown.current));
-    return () => cancelAnimationFrame(frame);
+  useLayoutEffect(() => {
+    if (pageState.scrollY === null) goToLesson(shown.current);
   }, [pageState.scrollY, goToLesson]);
   // Declared above the early returns: the section tabs live in the header, and
   // the practice branch returns before this point, which left the tab handlers
@@ -4083,8 +4088,8 @@ export default function App() {
   function startDrill() {
     const keys = drillQueue(weak.due).map((row) => row.question.id);
     pageActions.mock((current) => ({ ...current, drill: { keys, page: 0, picked: {} }, scrollY: 0 }));
-    setView("mock");
-    window.scrollTo(0, 0);
+    if (view === "mock") window.scrollTo(0, 0);
+    else setView("mock");
   }
   function goMedia(type, selected = 0) {
     pageActions.media((current) => ({
@@ -4160,12 +4165,10 @@ export default function App() {
     window.addEventListener("popstate", goHome);
     return () => window.removeEventListener("popstate", goHome);
   }, [sessionReady, view, setView]);
-  useEffect(() => {
+  // Before paint, or the new page fades in at the old page's scroll and then jumps.
+  useLayoutEffect(() => {
     if (!sessionReady || session.pages[view]?.scrollY === null) return;
-    const frame = requestAnimationFrame(() =>
-      window.scrollTo(0, Number(session.pages[view]?.scrollY) || 0),
-    );
-    return () => cancelAnimationFrame(frame);
+    window.scrollTo(0, Number(session.pages[view]?.scrollY) || 0);
   }, [sessionReady, view]);
   useEffect(() => {
     let previousY = window.scrollY;
@@ -4216,90 +4219,92 @@ export default function App() {
       />
       <div className="app-body">
         <main>
-          {view === "today" && (
-            <TodayView
-              data={data}
-              activePeriod={unlockedThrough}
-              today={today}
-              store={store}
-              settings={settings}
-              pageState={session.pages.today}
-              updatePage={pageActions.today}
-              dailyPace={dailyPace}
-              goMedia={goMedia}
-              reviewCard={
-                weak.due.length > 0 && (
-                  <div className="review-row" role="status">
-                    <strong>今天有 {weak.due.length} 題錯題到期</strong>
-                    <span>連續答對三次才算過關，一次最多 20 題</span>
-                    <button className="primary" type="button" onClick={startDrill}>
-                      開始複習
-                    </button>
-                  </div>
-                )
-              }
-            />
-          )}
-          {view === "library" && (
-            <LibraryView
-              data={data}
-              unlockedThrough={unlockedThrough}
-              store={store}
-              settings={settings}
-              pageState={session.pages.library}
-              updatePage={pageActions.library}
-            />
-          )}{" "}
-          {view === "media" && (
-            <MediaView
-              data={data}
-              viewPeriod={viewPeriod}
-              setViewPeriod={setViewPeriod}
-              unlockedThrough={unlockedThrough}
-              settings={settings}
-              store={store}
-              pageState={session.pages.media}
-              updatePage={pageActions.media}
-            />
-          )}{" "}
-          {view === "mock" && (
-            <MockView
-              data={data}
-              unlockedThrough={unlockedThrough}
-              store={store}
-              settings={settings}
-              weak={weak}
-              startDrill={startDrill}
-              pageState={session.pages.mock}
-              updatePage={pageActions.mock}
-            />
-          )}{" "}
-          {view === "progress" && (
-            <ProgressView
-              data={data}
-              currentPeriod={unlockedThrough}
-              store={store}
-              pageState={session.pages.progress}
-              updatePage={pageActions.progress}
-              dailyPace={dailyPace}
-              typeRows={typeRows}
-              goType={goType}
-            />
-          )}{" "}
-          {view === "settings" && (
-            <SettingsView
-              settings={settings}
-              setSettings={updateSettings}
-              scheduleSettings={scheduleSettings}
-              setScheduleSettings={updateScheduleSettings}
-              resetScheduleSettings={resetScheduleSettings}
-              drive={drive}
-              onRestored={() => {
-                localStorage.removeItem("nihongo-stairs-ui-session");
-                notifyRemoteApplied();
-              }}
-            />
-          )}
+          <ViewTransition key={view} enter="auto" exit="auto" default="none">
+            {view === "today" && (
+              <TodayView
+                data={data}
+                activePeriod={unlockedThrough}
+                today={today}
+                store={store}
+                settings={settings}
+                pageState={session.pages.today}
+                updatePage={pageActions.today}
+                dailyPace={dailyPace}
+                goMedia={goMedia}
+                reviewCard={
+                  weak.due.length > 0 && (
+                    <div className="review-row" role="status">
+                      <strong>今天有 {weak.due.length} 題錯題到期</strong>
+                      <span>連續答對三次才算過關，一次最多 20 題</span>
+                      <button className="primary" type="button" onClick={startDrill}>
+                        開始複習
+                      </button>
+                    </div>
+                  )
+                }
+              />
+            )}
+            {view === "library" && (
+              <LibraryView
+                data={data}
+                unlockedThrough={unlockedThrough}
+                store={store}
+                settings={settings}
+                pageState={session.pages.library}
+                updatePage={pageActions.library}
+              />
+            )}{" "}
+            {view === "media" && (
+              <MediaView
+                data={data}
+                viewPeriod={viewPeriod}
+                setViewPeriod={setViewPeriod}
+                unlockedThrough={unlockedThrough}
+                settings={settings}
+                store={store}
+                pageState={session.pages.media}
+                updatePage={pageActions.media}
+              />
+            )}{" "}
+            {view === "mock" && (
+              <MockView
+                data={data}
+                unlockedThrough={unlockedThrough}
+                store={store}
+                settings={settings}
+                weak={weak}
+                startDrill={startDrill}
+                pageState={session.pages.mock}
+                updatePage={pageActions.mock}
+              />
+            )}{" "}
+            {view === "progress" && (
+              <ProgressView
+                data={data}
+                currentPeriod={unlockedThrough}
+                store={store}
+                pageState={session.pages.progress}
+                updatePage={pageActions.progress}
+                dailyPace={dailyPace}
+                typeRows={typeRows}
+                goType={goType}
+              />
+            )}{" "}
+            {view === "settings" && (
+              <SettingsView
+                settings={settings}
+                setSettings={updateSettings}
+                scheduleSettings={scheduleSettings}
+                setScheduleSettings={updateScheduleSettings}
+                resetScheduleSettings={resetScheduleSettings}
+                drive={drive}
+                onRestored={() => {
+                  localStorage.removeItem("nihongo-stairs-ui-session");
+                  notifyRemoteApplied();
+                }}
+              />
+            )}
+          </ViewTransition>
         </main>
       </div>
       <nav className="bottom-nav">

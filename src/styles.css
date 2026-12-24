@@ -3168,6 +3168,28 @@ label.report-period {
 [lang="ja"] {
   font-family: "Noto Sans JP", "Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Meiryo", sans-serif;
 }
+/* Pages cross-fade; the bars are named so they stay above the fade. */
+.topbar {
+  view-transition-name: topbar;
+}
+.bottom-nav {
+  view-transition-name: bottom-nav;
+}
+/* An arriving page is otherwise stacked over everything already there. */
+::view-transition-group(topbar),
+::view-transition-group(bottom-nav) {
+  z-index: 1;
+}
+::view-transition-group(*) {
+  animation-duration: 160ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
 button:focus-visible,
 a:focus-visible,
 summary:focus-visible {
