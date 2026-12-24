@@ -1264,7 +1264,7 @@ function TodayView({
                 ? // Kept short on purpose: the card below carries the dates and
                   // the numbers, and this paragraph sits right above it.
                   "這個月的單字與文法都達標了。剩下的時間交給閱讀和聽力 —— 檢定的四個科目是分開計分的，另外兩科不會因為卡片背得多而變好。"
-                : `到第 ${plan.allowance.week} 週為止，本月累計可開放 ${plan.allowance.vocabulary} 個單字、${plan.allowance.grammar} 條文法，都已放出。接下來進入複習模式，小測驗會一輪接一輪，直到 ${nextUnlockText} 自動開放新進度。`}
+                : `到第 ${plan.allowance.week} 週為止，累計可開放 ${plan.allowance.vocabulary} 個單字、${plan.allowance.grammar} 條文法，都已放出。接下來進入複習模式，小測驗會一輪接一輪，直到 ${nextUnlockText} 自動開放新進度。`}
             </p>
           </div>
           <div className="today-ring">
@@ -1413,7 +1413,7 @@ function TodayView({
               {completedInBatch} / {cards.length} 張達標
             </strong>
             <p>
-              本批全部達到「記得」以上就立即開放下一批。到第 {plan.allowance.week} 週為止，本月累計可開放
+              本批全部達到「記得」以上就立即開放下一批。到第 {plan.allowance.week} 週為止，累計可開放{" "}
               {plan.allowance.vocabulary} 個單字、{plan.allowance.grammar} 條文法。
             </p>
           </div>

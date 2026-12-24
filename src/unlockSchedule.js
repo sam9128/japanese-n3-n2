@@ -138,6 +138,10 @@ export function planToday({ vocabulary, grammar, isMastered, date = new Date() }
   const completed = completedBatchCount(batches, isMastered);
   const exhaustedMonth = completed >= batches.length;
   const cappedByWeek = !exhaustedMonth && completed >= allowed;
+  // Counted from the rounds that are really open: the weekly quota keeps growing
+  // past what exists, and patterns are spread out, so it overstates both.
+  const openVocabulary = Math.min(vocabulary.length, allowed * BATCH_SIZE.vocabulary);
+  const openCards = batches.slice(0, allowed).flat().length;
   return {
     batches,
     allowedBatches: allowed,
@@ -147,6 +151,10 @@ export function planToday({ vocabulary, grammar, isMastered, date = new Date() }
     reviewMode: cappedByWeek || exhaustedMonth,
     reviewReason: exhaustedMonth ? "month" : cappedByWeek ? "week" : null,
     nextUnlockAt: nextWeekStart(date),
-    allowance: weeklyAllowance(date),
+    allowance: {
+      week: weekIndex(date) + 1,
+      vocabulary: openVocabulary,
+      grammar: openCards - openVocabulary,
+    },
   };
 }

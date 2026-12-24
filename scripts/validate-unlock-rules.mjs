@@ -212,6 +212,20 @@ check("falling behind does not forfeit the missed weeks", () => {
   assert.equal(plan.allowedBatches, Math.ceil(400 / BATCH_SIZE.vocabulary));
 });
 
+check("the figure shown is what is open, not the raw quota", () => {
+  const shown = (v, g, iso) =>
+    planToday({
+      vocabulary: makeItems("v", v),
+      grammar: makeItems("g", g),
+      isMastered: masterNone,
+      date: d(iso),
+    }).allowance;
+  // Week 26's quota is 2600 words and 390 patterns; only this much exists.
+  assert.deepEqual(shown(1761, 151, "2026-12-24"), { week: 26, vocabulary: 1761, grammar: 151 });
+  // Week 1 opens 20 rounds, and those hold 9 of the 38 patterns, not 15.
+  assert.deepEqual(shown(441, 38, "2026-07-01"), { week: 1, vocabulary: 100, grammar: 9 });
+});
+
 // ---------------------------------------------------------------- month gate
 check("the unlocked period follows the calendar", () => {
   assert.equal(unlockedThrough(d("2026-07-15")), "115-07");
