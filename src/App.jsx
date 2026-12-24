@@ -2287,6 +2287,7 @@ function ExamAnswerCard({
   answeredCount,
   totalQuestions,
   unansweredCount,
+  children,
 }) {
   const resultStats = mode === "review"
     ? questions.reduce(
@@ -2406,6 +2407,7 @@ function ExamAnswerCard({
           </>
         )}
       </div>
+      {children}
     </aside>
   );
 }
@@ -2585,17 +2587,23 @@ function MockView({
     window.addEventListener("scroll", follow, { passive: true });
     return () => window.removeEventListener("scroll", follow);
   }, [page]);
-  // Keep the current number in view inside the card's own scroll area.
+  // Keep the current number in view inside the card's own scroll area, also when
+  // that area changes size: the top bar coming back, or the phone being turned.
   useEffect(() => {
-    for (const button of document.querySelectorAll(".answer-card-grid .current")) {
-      const at = button.getBoundingClientRect();
-      const grid = button.closest(".answer-card-grid");
-      const box = grid.getBoundingClientRect();
-      grid.scrollBy(
-        at.left - box.left - box.width / 2,
-        at.top - box.top - box.height / 2,
-      );
-    }
+    const centre = new ResizeObserver((entries) => {
+      for (const { target: grid } of entries) {
+        const at = grid.querySelector(".current")?.getBoundingClientRect();
+        if (!at) continue;
+        const box = grid.getBoundingClientRect();
+        grid.scrollBy(
+          at.left - box.left - box.width / 2,
+          at.top - box.top - box.height / 2,
+        );
+      }
+    });
+    for (const grid of document.querySelectorAll(".answer-card-grid"))
+      centre.observe(grid); // reports once straight away
+    return () => centre.disconnect();
   }, [currentQuestionIndex, shownExam]);
   function jumpToQuestion(index) {
     // The question may be on another page, so that page has to be on screen first.
@@ -2906,7 +2914,11 @@ function MockView({
             answeredCount={reviewAnswered}
             totalQuestions={reviewTotal}
             unansweredCount={Math.max(0, reviewTotal - reviewAnswered)}
-          />
+          >
+            <button className="answer-card-action" type="button" onClick={leaveReview}>
+              返回模考列表
+            </button>
+          </ExamAnswerCard>
         <div className="exam-review">
           {pageHead}
           {passageGroups(page.rows).map((group) => (
@@ -2952,9 +2964,6 @@ function MockView({
           {pageNav}
         </div>
         </div>
-        <button className="primary" onClick={leaveReview}>
-          返回模考列表
-        </button>
       </section>
     );
   }
@@ -2972,7 +2981,7 @@ function MockView({
               ■ 停止連播
             </button>
           ) : (
-            <button type="button" onClick={cancelExam}>
+            <button className="exam-cancel" type="button" onClick={cancelExam}>
               取消作答
             </button>
           )}
@@ -3025,7 +3034,11 @@ function MockView({
             answeredCount={answeredCount}
             totalQuestions={totalQuestions}
             unansweredCount={unansweredCount}
-          />
+          >
+            <button className="answer-card-action" type="button" onClick={cancelExam}>
+              取消作答
+            </button>
+          </ExamAnswerCard>
           <div className="exam-sheet">
           {pageHead}
           {page.section === "聴解" && !playing && (
@@ -3083,9 +3096,6 @@ function MockView({
           {pageNav}
           {pageIndex === pages.length - 1 && (
           <div className="exam-actions">
-            <button type="button" onClick={cancelExam}>
-              取消作答
-            </button>
             <button className="primary" type="button" onClick={finish}>
               {unansweredCount ? "提前交卷" : "答案を提出する（交卷）"}
             </button>

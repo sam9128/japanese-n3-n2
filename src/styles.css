@@ -1799,8 +1799,7 @@ a {
   position: sticky;
   top: 72px;
   z-index: 20;
-  display: grid;
-  grid-template-columns: auto 1fr auto auto;
+  display: flex;
   align-items: center;
   gap: 12px;
   margin-bottom: 14px;
@@ -1816,6 +1815,13 @@ a {
   color: var(--green);
   padding: 10px 16px;
   cursor: pointer;
+}
+/* The answer card holds this one, except on a phone held upright. */
+.exam-control-bar .exam-cancel {
+  display: none;
+}
+.exam-control-title {
+  flex: 1;
 }
 .exam-control-title strong,
 .exam-control-title span {
@@ -1856,12 +1862,20 @@ a {
   gap: 18px;
 }
 .exam-answer-card {
+  --card-top: 150px;
   position: sticky;
-  top: 150px;
+  top: var(--card-top);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - var(--card-top) - 12px);
   background: var(--surface);
   border: 1px solid var(--line);
   padding: 18px;
   box-shadow: 0 10px 35px rgba(34, 55, 43, 0.04);
+}
+/* Below the bar with the clock, which the review does not have. */
+.mock-exam-section .exam-answer-card {
+  --card-top: 166px;
 }
 .answer-card-head {
   display: flex;
@@ -1902,7 +1916,7 @@ a {
   font: 700 19px "Noto Serif JP";
 }
 .answer-card-grid {
-  max-height: calc(100vh - 290px);
+  min-height: 0;
   overflow-y: auto;
 }
 .answer-card-section > div {
@@ -1927,9 +1941,6 @@ a {
 /* The bar above the exam already counts answered and unanswered. */
 .mock-exam-section .answer-card-stats {
   display: none;
-}
-.review-layout .answer-card-grid {
-  max-height: calc(100vh - 370px);
 }
 .answer-card-grid button {
   min-height: 29px;
@@ -1983,12 +1994,69 @@ a {
   color: var(--caption);
   font-size: 12px;
 }
+.answer-card-action {
+  flex: none;
+  margin-top: 13px;
+  padding: 10px 16px;
+  border: 1px solid var(--green);
+  background: var(--surface);
+  color: var(--green);
+  cursor: pointer;
+}
 .answer-card-legend i {
   display: inline-block;
   width: 10px;
   height: 10px;
   margin-right: 4px;
   vertical-align: -1px;
+}
+/* A phone on its side: the numbers get the height, the rest of the card shrinks. */
+@media (min-width: 701px) and (max-height: 520px) {
+  .exam-answer-card {
+    padding: 8px 12px;
+  }
+  .exam-control-bar {
+    padding: 4px 12px;
+  }
+  .exam-control-bar button,
+  .exam-control-clock,
+  .answer-card-action {
+    padding-block: 5px;
+  }
+  .answer-card-action {
+    min-height: 36px;
+    margin-top: 6px;
+  }
+  .mock-exam-section .exam-answer-card {
+    --card-top: 140px;
+  }
+  .topbar-collapsed .mock-exam-section .exam-answer-card {
+    --card-top: 68px;
+  }
+  .review-layout > .exam-answer-card {
+    --card-top: 82px;
+  }
+  .topbar-collapsed .review-layout > .exam-answer-card {
+    --card-top: 10px;
+  }
+  .answer-card-head,
+  .answer-card-legend {
+    display: none;
+  }
+  .answer-card-stats {
+    margin-bottom: 4px;
+  }
+  .answer-card-stats article {
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    gap: 6px;
+    padding: 2px;
+  }
+  .answer-card-stats strong {
+    margin: 0;
+    font-size: 15px;
+  }
 }
 .exam-page-head {
   display: flex;
@@ -2664,8 +2732,12 @@ a {
   .bottom-nav span {
     display: block;
   }
+  .exam-control-bar .exam-cancel {
+    display: block;
+  }
   .exam-control-bar {
     top: 60px;
+    display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     gap: 3px;
     padding: 3px 6px;
@@ -2738,6 +2810,38 @@ a {
     z-index: 5;
     min-width: 0;
     padding: 6px;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 3px 8px;
+  }
+  /* The same row the exam has above its numbers: the button, then the counts. */
+  .answer-card-action {
+    order: -2;
+    height: 36px;
+    margin: 0;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .review-layout .answer-card-stats {
+    order: -1;
+    display: flex;
+    flex: 1;
+    gap: 10px;
+    margin: 0;
+  }
+  .review-layout .answer-card-stats article {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    padding: 0;
+    background: none;
+  }
+  .review-layout .answer-card-stats strong {
+    margin: 0;
+    font-size: 14px;
+  }
+  .review-layout .answer-card-grid {
+    flex: 0 0 100%;
   }
   .topbar-collapsed .review-layout > .exam-answer-card {
     top: 0;
