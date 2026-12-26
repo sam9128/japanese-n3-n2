@@ -50,7 +50,8 @@ node scripts/rebuild-vocab-authority.mjs
 手動審定過的讀音（詞表與 JMdict 不一致的那幾條）放在 `scripts/source/vocab-reading-review.json`，
 重建時會自動套回，`validate-content.mjs` 也會重算把關。
 
-每日小測驗中，漢字和中文意思相同的單字（例如 企業）改考讀音，否則不用學日文也答得出來。錯誤讀音由下面這支腳本依 JMdict
+每日小測驗中，漢字和中文意思相同的單字（例如 企業）改考讀音，否則不用學日文也答得出來；其他漢字單字先考意思，
+答對後第二次改考讀音，複習時兩種各半。錯誤讀音由下面這支腳本依 JMdict
 產生，存成 `scripts/source/vocab-wrong-readings.json`；單字的詞形或讀音改過之後要先重跑它，再重新產生教材：
 
 ```bash

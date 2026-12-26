@@ -161,6 +161,17 @@ for (const card of vocabulary.filter((entry, index) => index % 9 === 0 && !entry
   }
 }
 
+// The other kanji words: meaning first, then the reading, and either in a review.
+{
+  const card = vocabulary.find((entry) => entry.wrongReadings && !entry.sameInChinese);
+  const asks = (record, random) => buildQuizQuestion(card, vocabulary, random, [], record).asks;
+  assert.equal(asks(undefined), undefined);
+  assert.equal(asks({ rating: "again", streak: 0 }), undefined);
+  assert.equal(asks({ rating: "hard", streak: 1 }), "reading");
+  assert.equal(asks({ rating: "good", streak: 2 }, () => 0.1), "reading");
+  assert.equal(asks({ rating: "good", streak: 2 }, () => 0.9), undefined);
+}
+
 const senseCards = vocabulary.filter((card) => card.senses?.length);
 assert.ok(senseCards.length > 0, "生成教材應包含多義詞");
 for (const card of senseCards) {

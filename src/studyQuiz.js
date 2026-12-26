@@ -1,4 +1,5 @@
 import { senseProgress, senseRevision } from "./senseProgress.js";
+import { isMasteredRating } from "./studyRating.js";
 
 export const STUDY_QUIZ_SIZE = 3;
 export const STUDY_QUIZ_OPTION_COUNT = 4;
@@ -109,7 +110,17 @@ export function sharesMeaning(one, other) {
   return meaningsIn(other).some((meaning) => meanings.has(meaning));
 }
 
-export function buildQuizQuestion(item, allCandidates, random = Math.random, events = []) {
+/**
+ * Whether to ask how a word is read: always when its characters already show the meaning,
+ * otherwise once the meaning has been answered right, and in half of the reviews.
+ */
+function asksReading(item, record, random) {
+  if (!item.wrongReadings) return false;
+  if (item.sameInChinese) return true;
+  return isMasteredRating(record?.rating) ? random() < 0.5 : record?.streak >= 1;
+}
+
+export function buildQuizQuestion(item, allCandidates, random = Math.random, events = [], record) {
   const senses = item.senses?.filter((sense) => sense.quizSentence && sense.meaningZh) ?? [];
   if (new Set(senses.map((sense) => sense.meaningZh)).size >= 2) {
     const states = senseProgress([item], events).get(item.id);
@@ -149,7 +160,7 @@ export function buildQuizQuestion(item, allCandidates, random = Math.random, eve
     };
   }
   const correctMeaning = item.meaningZh || item.usageZh || "";
-  if (item.sameInChinese) {
+  if (asksReading(item, record, random)) {
     const options = shuffleItems(
       [item.reading, ...shuffleItems(item.wrongReadings, random).slice(0, STUDY_QUIZ_OPTION_COUNT - 1)],
       random,
@@ -213,6 +224,7 @@ export function buildStudyQuiz({
           allCandidates?.length ? allCandidates : pool,
           random,
           events,
+          progress[item.id],
         ),
       )
       // Staying inside one category can leave a question with no wrong answer to

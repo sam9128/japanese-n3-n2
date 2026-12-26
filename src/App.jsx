@@ -1069,7 +1069,8 @@ function TodayView({
     if (reviewMode || !cards.length || activeQuiz) return;
     const outstanding = roundCards(cards, store.progress);
     if (!outstanding.length) return;
-    const ask = (item) => buildQuizQuestion(item, quizCandidates, Math.random, store.events);
+    const ask = (item) =>
+      buildQuizQuestion(item, quizCandidates, Math.random, store.events, store.progress[item.id]);
     const questions = [
       ...outstanding.map(ask),
       ...dueReviews(quizCandidates, store.progress).map((item) => ({ ...ask(item), review: true })),
