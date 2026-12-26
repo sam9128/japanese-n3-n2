@@ -9,17 +9,17 @@ N3 → N2 年度離線學習 PWA。資料先保存在 IndexedDB；使用者可�
 3. 建立「Web application」OAuth Client ID，Authorized JavaScript origins 加入 `http://localhost:5173` 與 `https://sam9128.github.io`。
 4. 複製 `.env.example` 為 `.env.local` 並填入 Client ID；GitHub Pages 則建立 Repository variable `VITE_GOOGLE_CLIENT_ID`。
 
-網站採 Google Identity Services token model，只要求 `drive.appdata` 權限。備份位於使用者 Drive 的隱藏 `appDataFolder`；access token 僅存在記憶體，不寫入 IndexedDB、localStorage 或備份。OAuth Client ID 可公開，請勿加入 Client Secret。
+網站採 Google Identity Services token model，只要求 `drive.appdata` 權限。備份位於使用者 Drive 的隱藏 `appDataFolder`；access token 只存在該分頁的 sessionStorage，關閉分頁就清除，不寫入 IndexedDB、localStorage 或備份。OAuth Client ID 可公開，請勿加入 Client Secret。
 
 ## 本機執行
 
 ```bash
 pnpm install
-pnpm run validate:content
+pnpm run validate:all
 pnpm run dev
 ```
 
-正式建置使用 `pnpm run build`。推送到 `main` 後，根目錄的 GitHub Actions 工作流程會自動建置並部署 GitHub Pages。
+正式建置使用 `pnpm run build`。推送到 `main` 後，根目錄的 GitHub Actions 工作流程會先跑同一套 `validate:all`，全部通過才建置並部署 GitHub Pages。
 
 ## 教材更新
 
