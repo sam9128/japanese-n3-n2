@@ -18,8 +18,11 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
     const registration = await navigator.serviceWorker.register("./sw.js");
     registration.addEventListener("updatefound", () => {
       const worker = registration.installing;
+      const isUpdate = navigator.serviceWorker.controller; // nothing is in charge yet on a first visit
       worker?.addEventListener("statechange", () => {
-        if (worker.state === "installed" && navigator.serviceWorker.controller && confirm("日語階梯已有更新，現在重新載入嗎？")) location.reload();
+        // Not at "installed": a page loading while the old worker is being replaced can lose
+        // its requests and never finish.
+        if (worker.state === "activated" && isUpdate && confirm("日語階梯已有更新，現在重新載入嗎？")) location.reload();
       });
     });
   });
