@@ -36,6 +36,7 @@ import { assessmentStats, isPassed, passEstimate, typeAccuracy } from "./assessm
 import { masteredSenseCount } from "./senseProgress";
 import { buildMonthlyReport, reportablePeriods } from "./monthlyReport";
 import DriveSyncPanel from "./DriveSyncPanel";
+import { backupProblem } from "./syncData";
 import { buildQuizQuestion, buildStudyQuiz, rememberQuizRound } from "./studyQuiz";
 import {
   dueReviews,
@@ -2804,7 +2805,8 @@ function MockView({
     // One timestamp for both, so the stored paper and the screen showing it agree.
     const completedAt = new Date().toISOString();
     await store.saveResult({
-      id: `${exam.id}-${Date.now()}`,
+      // One sitting, one result: a double tap on 交卷 stores the same record twice.
+      id: `${exam.id}-${startedAt || Date.now()}`,
       assessmentId: exam.id,
       title: exam.title,
       score,
@@ -3889,6 +3891,7 @@ function SettingsView({
 }) {
   const [voices, setVoices] = useState([]);
   const [preview, setPreview] = useState(null);
+  const [localEvents, setLocalEvents] = useState(0);
   const fileRef = useRef();
   useEffect(() => {
     const update = () => setVoices(getJapaneseVoices());
@@ -3909,17 +3912,29 @@ function SettingsView({
       "application/json",
     );
   }
-  async function chooseFile(event) {
+  async function chooseFile({ target }) {
+    const [file] = target.files;
+    if (!file) return;
+    setPreview(null);
     try {
-      const json = JSON.parse(await event.target.files[0].text());
-      if (json.backupVersion !== 2) throw new Error("備份版本不符");
+      const json = JSON.parse(await file.text());
+      const problem = backupProblem(json);
+      if (problem) throw new Error(problem);
+      setLocalEvents((await getAll("studyEvents")).length);
       setPreview(json);
     } catch (error) {
       alert(`無法讀取備份：${error.message}`);
     }
+    target.value = ""; // or choosing the same file again does nothing
   }
   async function restore() {
-    await restoreSnapshot(preview, { forceDrive: true });
+    try {
+      await backup(); // what is about to be replaced
+      await restoreSnapshot(preview, { forceDrive: true });
+    } catch (error) {
+      alert(`還原失敗，本機資料沒有變動：${error.message}`);
+      return;
+    }
     setPreview(null);
     onRestored();
   }
@@ -4015,13 +4030,18 @@ function SettingsView({
             <div className="restore-preview">
               <b>備份預覽</b>
               <p>
-                {new Date(preview.createdAt).toLocaleString()} ·{" "}
-                {(preview.studyEvents || []).length} 筆事件
+                {preview.createdAt && `${new Date(preview.createdAt).toLocaleString()} · `}
+                {preview.cardProgress.length.toLocaleString()} 張卡片 ·{" "}
+                {preview.studyEvents.length.toLocaleString()} 筆事件（本機目前{" "}
+                {localEvents.toLocaleString()} 筆）
               </p>
-              <strong>確認後會完整覆蓋本機資料，不會合併。</strong>
+              <strong>
+                確認後會完整覆蓋本機資料，不會合併；覆蓋前會先自動下載一份目前的資料。
+              </strong>
               <button className="danger" onClick={restore}>
                 確認覆蓋
               </button>
+              <button onClick={() => setPreview(null)}>取消</button>
             </div>
           )}
         </article>
@@ -4076,7 +4096,9 @@ function csvCell(value) {
   return `"${String(value).replaceAll('"', '""')}"`;
 }
 function download(name, content, type) {
-  const url = URL.createObjectURL(new Blob(["\uFEFF", content], { type }));
+  // Excel needs the mark to read a CSV as UTF-8; JSON must not have one.
+  const mark = type === "application/json" ? "" : "\uFEFF";
+  const url = URL.createObjectURL(new Blob([mark, content], { type }));
   const a = document.createElement("a");
   a.href = url;
   a.download = name;

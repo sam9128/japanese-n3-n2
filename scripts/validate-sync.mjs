@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  backupProblem,
   mergeSnapshots,
   normalizeSnapshot,
   snapshotsEqual,
@@ -266,6 +267,23 @@ assert.equal(
   settled.settings[0],
   "已合併過的紀錄不得每次同步都再寫一次",
 );
+
+// ------------------------------------------------------------- backup files
+const backup = { backupVersion: 2, createdAt: "2026-07-03T10:00:00Z", ...local };
+assert.equal(backupProblem(backup), "", "完整的備份可以還原");
+assert.equal(
+  backupProblem({ ...backup, drillResults: undefined }),
+  "",
+  "錯題複習推出前的舊備份仍可還原",
+);
+for (const [name, broken] of [
+  ["不是備份檔", null],
+  ["版本不符", { ...backup, backupVersion: 1 }],
+  ["空的檔案", { backupVersion: 2 }],
+  ["格式不對", { ...backup, settings: {} }],
+  ["中間有一筆沒有 id", { ...backup, studyEvents: [...local.studyEvents, { rating: "good" }] }],
+])
+  assert.ok(backupProblem(broken), `${name}時必須在覆蓋前擋下`);
 
 assert.equal(isDriveEnvelope(null), false);
 assert.equal(isDriveEnvelope({ syncVersion: 99 }), false);

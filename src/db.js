@@ -31,7 +31,15 @@ function openDatabase() {
         if (!db.objectStoreNames.contains(name))
           db.createObjectStore(name, { keyPath: "id" });
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      // Another tab holds a newer version of the site: let it upgrade, and follow it.
+      db.onversionchange = () => {
+        db.close();
+        location.reload();
+      };
+      resolve(db);
+    };
     request.onerror = () => reject(request.error);
   });
 }
@@ -113,16 +121,27 @@ export async function updateSnapshot(update) {
   });
 }
 
+/** Replaces everything stored with `snapshot`: all of it, or nothing if a record is bad. */
 export async function restoreSnapshot(
   snapshot,
   { notify = true, forceDrive = false } = {},
 ) {
-  for (const name of STORES)
-    await replaceAll(
-      name,
-      Array.isArray(snapshot[name]) ? snapshot[name] : [],
-      { notify: false },
-    );
+  const db = await openDatabase();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(STORES, "readwrite");
+    tx.oncomplete = resolve;
+    tx.onabort = () => reject(tx.error);
+    try {
+      for (const name of STORES) {
+        const store = tx.objectStore(name);
+        store.clear();
+        for (const record of snapshot[name] ?? []) store.put(record);
+      }
+    } catch (error) {
+      tx.abort(); // without this the clear() stays and the records do not come back
+      reject(error);
+    }
+  });
   if (forceDrive) localStorage.setItem("nihongo-stairs-force-drive-sync", "1");
   if (notify) notifyDataChanged({ restored: true, forceDrive });
 }

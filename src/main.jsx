@@ -9,6 +9,10 @@ createRoot(document.getElementById("root")).render(
   </React.StrictMode>,
 );
 
+// Until Drive is linked the records exist only in this browser: ask that they are not
+// cleared when the device runs short of space.
+void navigator.storage?.persist?.();
+
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", async () => {
     const registration = await navigator.serviceWorker.register("./sw.js");
