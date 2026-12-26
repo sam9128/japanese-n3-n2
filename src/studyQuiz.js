@@ -235,6 +235,10 @@ export function buildStudyQuiz({
   );
 }
 
+/** Whether a round has asked all its new cards: what is left is reviews, or the last explanation. */
+export const isRoundEnding = (quiz) =>
+  Boolean(quiz?.questions?.every((question, index) => question.review || quiz.answers?.[index]));
+
 export function rememberQuizRound(recentQuizRounds = [], itemIds = []) {
   return [itemIds, ...recentQuizRounds].slice(0, STUDY_QUIZ_RECENT_ROUNDS);
 }

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   buildQuizQuestion,
+  isRoundEnding,
   buildStudyQuiz,
   categoryDistractors,
   pickQuizItems,
@@ -159,6 +160,14 @@ for (const card of vocabulary.filter((entry, index) => index % 9 === 0 && !entry
     assert.ok(vocabulary.some((other) => other.meaningZh === option && wordKind(other) === wordKind(card)),
       `${card.term} 的選項「${option}」詞性不同，不讀也能刪掉`);
   }
+}
+
+// A round is over for its batch once only reviews are left to ask.
+{
+  const questions = [{}, {}, { review: true }];
+  assert.ok(!isRoundEnding(null));
+  assert.ok(!isRoundEnding({ questions, answers: { 0: {} } }));
+  assert.ok(isRoundEnding({ questions, answers: { 0: {}, 1: {} } }));
 }
 
 // The other kanji words: meaning first, then the reading, and either in a review.

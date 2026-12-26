@@ -37,7 +37,7 @@ import { masteredSenseCount } from "./senseProgress";
 import { buildMonthlyReport, reportablePeriods } from "./monthlyReport";
 import DriveSyncPanel from "./DriveSyncPanel";
 import { backupProblem } from "./syncData";
-import { buildQuizQuestion, buildStudyQuiz, rememberQuizRound } from "./studyQuiz";
+import { buildQuizQuestion, buildStudyQuiz, isRoundEnding, rememberQuizRound } from "./studyQuiz";
 import {
   dueReviews,
   isMissed,
@@ -1009,7 +1009,14 @@ function TodayView({
       }),
     [unlocked.v, unlocked.g, store.progress, today],
   );
-  const { batches, batchIndex, cards, reviewMode, reviewReason } = plan;
+  const { batches, reviewReason } = plan;
+  // Mastering the last card of a batch opens the next one. The page stays until the round is
+  // over, or that card's explanation would vanish and the reviews after it never be asked.
+  const [quizPeriod, quizBatch] = pageState.quiz?.batchKey?.split(":") ?? [];
+  const ending = quizPeriod === activePeriod && isRoundEnding(pageState.quiz) && batches[quizBatch];
+  const { batchIndex, cards, reviewMode } = ending
+    ? { batchIndex: Number(quizBatch), cards: ending, reviewMode: false }
+    : plan;
   // Read the pace per half rather than as one total: this page only teaches 單字
   // and 文法, so a surplus here is spendable only somewhere else.
   const balance = useMemo(() => studyBalance(dailyPace), [dailyPace]);
