@@ -131,20 +131,33 @@ async function listSnapshotFiles(token) {
   return files;
 }
 
+// Study records compress to an eighth, which on a phone is the difference between being
+// sent and being cut off when the page is left. Copies from before this are plain JSON.
+async function pack(text) {
+  if (!globalThis.CompressionStream) return new Blob([text], { type: "application/json" });
+  const zipped = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
+  return new Response(zipped, { headers: { "Content-Type": "application/gzip" } }).blob();
+}
+
+async function unpack(blob) {
+  const [first, second] = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+  if (first !== 0x1f || second !== 0x8b) return blob.text();
+  return new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).text();
+}
+
 async function downloadSnapshot(token, file) {
   const response = await driveFetch(
     token,
     `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`,
   );
-  return response.json();
+  return JSON.parse(await unpack(await response.blob()));
 }
 
 async function uploadSnapshot(token, { fileId, name, envelope }) {
-  const content = JSON.stringify(envelope);
-  const size = new TextEncoder().encode(content).byteLength;
+  const content = await pack(JSON.stringify(envelope));
   const metadata = {
     name,
-    mimeType: "application/json",
+    mimeType: content.type,
     appProperties: { app: "nihongo-stairs", syncVersion: "1" },
     ...(fileId ? {} : { parents: ["appDataFolder"] }),
   };
@@ -155,8 +168,8 @@ async function uploadSnapshot(token, { fileId, name, envelope }) {
     method: fileId ? "PATCH" : "POST",
     headers: {
       "Content-Type": "application/json; charset=UTF-8",
-      "X-Upload-Content-Type": "application/json",
-      "X-Upload-Content-Length": String(size),
+      "X-Upload-Content-Type": content.type,
+      "X-Upload-Content-Length": String(content.size),
     },
     body: JSON.stringify(metadata),
   });
@@ -164,7 +177,7 @@ async function uploadSnapshot(token, { fileId, name, envelope }) {
   if (!location) throw new Error("Google Drive 未回傳上傳工作階段。");
   const uploaded = await driveFetch(token, location, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": content.type },
     body: content,
   });
   return uploaded.json();
