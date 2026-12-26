@@ -15,7 +15,7 @@ export default function DriveSyncPanel({ drive }) {
   if (!drive.configured) {
     return (
       <article className="drive-card">
-        <h3>Google 雲端硬碟同步</h3>
+        <h2>Google 雲端硬碟同步</h2>
         <p className="warning">
           管理者尚未設定 Google OAuth Client ID；離線學習與 JSON
           備份仍可正常使用。
@@ -26,7 +26,7 @@ export default function DriveSyncPanel({ drive }) {
 
   return (
     <article className="drive-card">
-      <h3>Google 雲端硬碟同步</h3>
+      <h2>Google 雲端硬碟同步</h2>
       <div className={`sync-state ${drive.status}`}>
         <i />
         {STATUS_LABELS[drive.status] || drive.status}

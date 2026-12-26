@@ -375,6 +375,8 @@ function StudyQuizPanel({
   useEffect(() => {
     const onKey = (event) => {
       if (event.target.matches?.("input, textarea, select")) return;
+      // Ctrl+2 is the browser's own, for changing tabs; it used to answer the question.
+      if (event.ctrlKey || event.altKey || event.metaKey) return;
       if (!answer && /^[1-4]$/.test(event.key)) {
         const index = Number(event.key) - 1;
         if (index < (question?.options.length || 0)) {
@@ -1626,9 +1628,9 @@ function LibraryView({
             <article key={item.id}>
               <span className="level-pill">{item.level}</span>
               <div>
-                <h3 lang="ja">
+                <h2 lang="ja">
                   {item.term} <small>{item.reading}</small>
-                </h3>
+                </h2>
                 <p>{item.meaningZh}</p>
                 <small className="library-usage">{item.usageZh}</small>
                 <details className="library-example">
@@ -2266,6 +2268,7 @@ function MediaView({
               <div className="listening-player">
                 <button
                   className="play-big"
+                  aria-label="完整播放"
                   onClick={() => replay(item, at, item.audioText)}
                 >
                   ▶
@@ -3672,7 +3675,7 @@ function ProgressView({
       <PageTitle
         eyebrow="PROGRESS"
         title="進度成果"
-        text="每次練習都只保存在這台裝置；可輸出 CSV 或直接列印。"
+        text="每次練習都有紀錄；可輸出 CSV 或直接列印。"
       />
       <DailyPaceCard pace={dailyPace} compact />
       {/* Side by side on a desktop: two full-width panels stacked under the metric
@@ -3779,7 +3782,7 @@ function ScheduleSettingsPanel({
       <div className="settings-card-head">
         <div>
           <span className="eyebrow">SCHEDULE</span>
-          <h3>日程與目標設定</h3>
+          <h2>日程與目標設定</h2>
         </div>
         <span className={`status-dot ${scheduleSettings.enabled ? "active" : ""}`}>
           {scheduleSettings.enabled ? "使用自訂進度" : "使用預設年度安排"}
@@ -3979,7 +3982,7 @@ function SettingsView({
           resetScheduleSettings={resetScheduleSettings}
         />
         <article>
-          <h3>日語語音</h3>
+          <h2>日語語音</h2>
           <label>
             速度 <output>{settings.rate}×</output>
             <input
@@ -4024,7 +4027,7 @@ function SettingsView({
           )}
         </article>
         <article>
-          <h3>完整教材</h3>
+          <h2>完整教材</h2>
           <p>
             下載單一 UTF-8
             文字檔，包含全部單字、文法、閱讀、聽力、試題、答案與中文解析。
@@ -4039,7 +4042,7 @@ function SettingsView({
           <small>約 4.76 MB，可離線保存與列印。</small>
         </article>
         <article>
-          <h3>備份與還原</h3>
+          <h2>備份與還原</h2>
           <p>JSON 包含進度、學習事件、檢核結果、報告與設定。</p>
           <button className="primary" onClick={backup}>
             匯出 JSON 備份
@@ -4072,15 +4075,14 @@ function SettingsView({
           )}
         </article>
         <article>
-          <h3>安裝與離線</h3>
+          <h2>安裝與離線</h2>
           <p>
             Android Chrome：選單
             →「新增至主畫面」或「安裝應用程式」。首次連線後，教材可離線重開。
           </p>
-          <span className="status-dot">● 僅儲存在本機</span>
         </article>
         <article>
-          <h3>內容來源</h3>
+          <h2>內容來源</h2>
           <p>
             <a href="https://www.edrdg.org/" target="_blank" rel="noreferrer">
               EDRDG / JMdict ↗
