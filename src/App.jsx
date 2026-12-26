@@ -44,6 +44,7 @@ import {
   MASTERY_STREAK,
   markAlreadyKnown,
   nextProgressFromAnswer,
+  nextReviews,
   roundCards,
 } from "./studyRating";
 import {
@@ -501,7 +502,7 @@ function StudyQuizPanel({
       <footer className="study-quiz-footer">
         <span>
           已答 {answeredCount} · 正確 {correctCount} · 共 {questions.length}
-          {!reviewMode && outstanding > 0 ? ` · 本批還剩 ${outstanding} 張` : ""}
+          {outstanding > 0 ? ` · ${reviewMode ? "到期待複習" : "本批還剩"} ${outstanding} 張` : ""}
           <b className="quiz-hint">
             {answer ? "Enter 繼續" : "按 1–4 選答案"}
           </b>
@@ -571,6 +572,7 @@ function useLearningStore() {
       quizAttempts: (previous.quizAttempts || 0) + 1,
       quizCorrect: (previous.quizCorrect || 0) + (correct ? 1 : 0),
       quizWrong: (previous.quizWrong || 0) + (correct ? 0 : 1),
+      reviews: nextReviews(previous, correct),
       lastQuizCorrect: correct,
       lastQuizAt: now,
       updatedAt: now,
@@ -1054,9 +1056,14 @@ function TodayView({
   // cards merely seen in this batch, which mattered when seeing a card was a
   // separate step from answering it. Answering is the only step now, so having
   // a progress record is the same thing as having met the card.
+  // "easy" is 很熟，別再問我, and that holds here too.
   const learnedQuizPool = useMemo(
-    () => quizCandidates.filter((item) => store.progress[item.id]),
+    () => quizCandidates.filter((item) => store.progress[item.id] && store.progress[item.id].rating !== "easy"),
     [quizCandidates, store.progress],
+  );
+  const dueCount = useMemo(
+    () => dueReviews(learnedQuizPool, store.progress, undefined, Infinity).length,
+    [learnedQuizPool, store.progress],
   );
   const previousBatchKey = useRef(batchKey);
   useEffect(() => {
@@ -1314,6 +1321,7 @@ function TodayView({
               cardsById={quizItemsById}
               reviewMode
               slideIn={slideIn}
+              outstanding={dueCount}
               onAnswer={answerQuiz}
               onNext={nextQuizQuestion}
               onFinish={finishQuiz}

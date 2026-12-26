@@ -13,11 +13,14 @@ import {
   isMissed,
   markAlreadyKnown,
   nextProgressFromAnswer,
+  nextReviews,
   roundCards,
 } from "../src/studyRating.js";
 
 const failures = [];
+let cases = 0;
 const check = (name, fn) => {
+  cases += 1;
   try {
     fn();
   } catch (error) {
@@ -146,6 +149,40 @@ check("learned cards come back: missed ones next day, the rest after a week", ()
   assert.deepEqual(dueReviews(items, progress, now).map((item) => item.id), ["missed", "older"]);
 });
 
+check("each right review makes the next gap longer, and a miss starts over", () => {
+  const DAY = 86_400_000;
+  const items = [{ id: "a" }];
+  let now = Date.parse("2026-07-01T00:00:00Z");
+  let record = { rating: "good", lastQuizCorrect: true, lastQuizAt: new Date(now).toISOString() };
+  const due = () => dueReviews(items, { a: record }, now).length === 1;
+  const answer = (correct) => {
+    record = { ...record, reviews: nextReviews(record, correct, now), lastQuizCorrect: correct, lastQuizAt: new Date(now).toISOString() };
+  };
+  const waited = () => {
+    let days = 0;
+    while (!due()) { now += DAY; days += 1; }
+    return days;
+  };
+  const gaps = [true, true, true, true, true, false, true, true].map((correct) => {
+    const days = waited();
+    answer(correct);
+    return days;
+  });
+  assert.deepEqual(gaps, [7, 14, 30, 60, 120, 120, 1, 7]);
+  // Answered again before it is due: right, but no reason to wait longer next time.
+  now += DAY;
+  const before = record.reviews;
+  answer(true);
+  assert.equal(record.reviews, before);
+});
+
+check("the most overdue card for its gap comes first", () => {
+  const now = Date.parse("2026-12-20T00:00:00Z");
+  const seen = (at, reviews) => ({ rating: "good", lastQuizCorrect: true, lastQuizAt: `2026-${at}T00:00:00Z`, reviews });
+  const progress = { known: seen("08-15", 4), shaky: seen("11-20", 0), early: seen("12-01", 2) };
+  assert.deepEqual(dueReviews(Object.keys(progress).map((id) => ({ id })), progress, now).map((x) => x.id), ["shaky", "known"]);
+});
+
 check("a miss is told apart from a card answered right once", () => {
   assert.ok(isMissed({ ...nextProgressFromAnswer({}, false), lastQuizCorrect: false }));
   assert.ok(!isMissed({ ...nextProgressFromAnswer({}, true), lastQuizCorrect: true }));
@@ -158,4 +195,4 @@ if (failures.length) {
   console.error(JSON.stringify({ ok: false, failures }, null, 2));
   process.exit(1);
 }
-console.log(JSON.stringify({ ok: true, cases: 12 }, null, 2));
+console.log(JSON.stringify({ ok: true, cases }, null, 2));

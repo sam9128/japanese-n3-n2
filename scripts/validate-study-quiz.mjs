@@ -162,6 +162,16 @@ for (const card of vocabulary.filter((entry, index) => index % 9 === 0 && !entry
   }
 }
 
+// Review mode asks what is due before anything else.
+{
+  const now = Date.parse("2026-12-20T00:00:00Z");
+  const good = (at) => ({ rating: "good", lastQuizCorrect: true, lastQuizAt: at, quizAttempts: 2, quizCorrect: 2 });
+  const progress = Object.fromEntries(cards.map((card, index) => [card.id, good(index < 2 ? "2026-10-01" : "2026-12-19")]));
+  const round = buildStudyQuiz({ pool: cards, progress, now }).map((question) => question.itemId);
+  assert.equal(round.length, 3);
+  assert.deepEqual(round.slice(0, 2).sort(), ["card-1", "card-2"]);
+}
+
 // A round is over for its batch once only reviews are left to ask.
 {
   const questions = [{}, {}, { review: true }];

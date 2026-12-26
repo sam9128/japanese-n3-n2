@@ -63,23 +63,38 @@ export function roundCards(batch = [], progress = {}) {
 
 const REVIEWS_PER_ROUND = 2;
 const DAY = 24 * 60 * 60 * 1000;
+// Days until a learned card is asked again, by how many reviews in a row were right.
+const REVIEW_GAPS = [7, 14, 30, 60, 120];
+
+/** How far through its gap a card is: 1 is due today, 2 is twice as long as planned. */
+function lateness(record, now) {
+  const gap = record.lastQuizCorrect === false ? 1 : REVIEW_GAPS[Math.min(record.reviews || 0, REVIEW_GAPS.length - 1)];
+  return (now - (Date.parse(record.lastQuizAt || record.updatedAt) || 0)) / (gap * DAY);
+}
 
 /**
- * Learned cards to slip into a round, so a word is met again after it was learned.
- *
- * Nothing mastered came back until the week's new material ran out. Missed ones come
- * first, a day later; the rest once they have gone unseen for a week, longest first.
+ * Reviews in a row that were right, which is what makes the gap grow. A card asked before it
+ * was due says little, so that one does not count; after a miss the first right answer only
+ * brings the card back to the shortest gap.
+ */
+export function nextReviews(previous = {}, correct, now = Date.now()) {
+  if (!correct || previous.lastQuizCorrect === false) return 0;
+  return (previous.reviews || 0) + (lateness(previous, now) >= 1 ? 1 : 0);
+}
+
+/**
+ * Learned cards that are due again: missed ones first, a day later, then the most overdue.
  * "easy" is the learner's own 很熟，別再問我, so those stay out.
  */
-export function dueReviews(items = [], progress = {}, now = Date.now()) {
+export function dueReviews(items = [], progress = {}, now = Date.now(), count = REVIEWS_PER_ROUND) {
   return items
+    .filter((item) => progress[item.id]?.rating === "good")
     .map((item) => {
       const record = progress[item.id];
-      return { item, missed: record?.lastQuizCorrect === false, at: Date.parse(record?.lastQuizAt || record?.updatedAt) || 0 };
+      return { item, missed: record.lastQuizCorrect === false, late: lateness(record, now) };
     })
-    .filter(({ item, missed, at }) =>
-      progress[item.id]?.rating === "good" && now - at >= (missed ? 1 : 7) * DAY)
-    .sort((a, b) => b.missed - a.missed || a.at - b.at)
-    .slice(0, REVIEWS_PER_ROUND)
+    .filter(({ late }) => late >= 1)
+    .sort((a, b) => b.missed - a.missed || b.late - a.late)
+    .slice(0, count)
     .map(({ item }) => item);
 }
