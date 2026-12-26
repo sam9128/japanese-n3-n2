@@ -74,7 +74,7 @@ function jsonResponse(body) {
 // Load sw.js with the service worker globals it expects, then reach in for the
 // functions under test. Evaluating the real file means these tests cannot drift
 // away from what actually ships.
-function loadWorker(fetchImpl) {
+function loadWorker(fetchImpl, cache = null) {
   const listeners = {};
   const context = {
     self: {
@@ -85,7 +85,7 @@ function loadWorker(fetchImpl) {
       skipWaiting: async () => {},
       clients: { claim: async () => {} },
     },
-    caches: { open: async () => null, keys: async () => [], delete: async () => true },
+    caches: { open: async () => cache, keys: async () => [], delete: async () => true },
     fetch: fetchImpl,
     URL,
     Response: { error: () => ({ ok: false, type: "error" }) },
@@ -93,7 +93,7 @@ function loadWorker(fetchImpl) {
   };
   context.globalThis = context;
   vm.createContext(context);
-  vm.runInContext(`${source}\n;globalThis.__api = { handleRequest, handleContentIndex, isContentIndex, isPeriodPack, isImmutableAsset, isAppShell, CACHE };`, context);
+  vm.runInContext(`${source}\n;globalThis.__api = { handleRequest, handleContentIndex, isContentIndex, isPeriodPack, isImmutableAsset, isAppShell, CACHE, PRELOAD };`, context);
   return context.__api;
 }
 
@@ -194,6 +194,15 @@ check("a first install has nothing to compare and purges nothing", async () => {
   assert.deepEqual(cache.deleted, []);
 });
 
+check("the text export is fetched when asked for, and never an old copy", async () => {
+  const url = "https://example.test/export.txt";
+  const cache = makeCache({ [url]: { edition: "old" } });
+  const api = loadWorker(async () => jsonResponse({ edition: "new" }), cache);
+  assert.ok(!api.PRELOAD.some((file) => file.endsWith(".txt")), "4.7 MB nobody asked for");
+  const response = await api.handleRequest({ url, mode: "cors" });
+  assert.equal((await response.json()).edition, "new");
+});
+
 // ------------------------------------------------------------------ caching
 check("hashed build assets stay cache-first", () => {
   const { isImmutableAsset } = loadWorker(async () => jsonResponse({}));
@@ -220,4 +229,4 @@ if (failures.length) {
   console.error(JSON.stringify({ ok: false, failures }, null, 2));
   process.exit(1);
 }
-console.log(JSON.stringify({ ok: true, cases: 10 }, null, 2));
+console.log(JSON.stringify({ ok: true, cases: pending.length }, null, 2));

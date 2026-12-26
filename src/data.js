@@ -5,12 +5,15 @@ export function currentRocPeriod(date = new Date()) {
   return `${rocYear}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
+async function load(file) {
+  const response = await fetch(`./content/${file}`);
+  if (!response.ok) throw new Error(`${file} ${response.status}`);
+  return response.json();
+}
+
 export async function loadStudyData() {
-  const index = await fetch("./content/index.json").then((response) => {
-    if (!response.ok) throw new Error("無法載入教材索引");
-    return response.json();
-  });
-  const packs = await Promise.all(index.periods.map((period) => fetch(`./content/periods/${period}.json`).then((response) => response.json())));
+  const index = await load("index.json");
+  const packs = await Promise.all(index.periods.map((period) => load(`periods/${period}.json`)));
   const merged = { vocabulary:[], grammar:[], reading:[], listening:[], assessments:[], practice:[] };
   // `practice` arrived later than the other keys, so a pack cached before it
   // existed would otherwise spread `undefined` and break the whole load.

@@ -7,6 +7,7 @@
 // Requests now fall into three groups:
 //   - the app shell (navigations, index.html): network first, cache as fallback,
 //     so a new deploy is picked up on the next load and still works offline;
+//     the 4.7 MB text export too, which is only fetched when someone asks for it;
 //   - hashed build assets: cache first, because the filename changes when the
 //     content does, so a cached copy can never be stale;
 //   - study content: served from cache immediately and refreshed in the
@@ -14,7 +15,7 @@
 //
 // Bump CACHE only when this file's own logic changes; content and code updates no
 // longer need it.
-const CACHE = "nihongo-stairs-v35-content-version";
+const CACHE = "nihongo-stairs-v36-text-on-demand";
 const PERIODS = [
   "115-07",
   "115-08",
@@ -34,7 +35,6 @@ const PRELOAD = [
   "./offline.html",
   "./manifest.webmanifest",
   "./icons/icon.svg",
-  "./日語階梯_完整教材.txt",
   "./content/index.json",
   ...PERIODS.map((period) => `./content/periods/${period}.json`),
 ];
@@ -202,7 +202,7 @@ async function handleRequest(request) {
   const cache = await caches.open(CACHE);
   const url = new URL(request.url);
   if (isImmutableAsset(url)) return cacheFirst(cache, request);
-  if (isAppShell(request, url)) return networkFirst(cache, request);
+  if (isAppShell(request, url) || url.pathname.endsWith(".txt")) return networkFirst(cache, request);
   if (isContentIndex(url)) return handleContentIndex(cache, request);
   return staleWhileRevalidate(cache, request);
 }

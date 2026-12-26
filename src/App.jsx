@@ -4373,7 +4373,8 @@ export default function App() {
     return (
       <div className="loading-screen">
         <b>教材載入失敗</b>
-        <span>{error}</span>
+        <span>請確認網路後再試一次，學習紀錄不受影響。（{error}）</span>
+        <button onClick={() => location.reload()}>重新載入</button>
       </div>
     );
   const completed = dailyPace.actualTotal;
