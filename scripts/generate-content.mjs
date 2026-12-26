@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
+import { Converter } from "opencc-js";
 import { grammarExamples } from "./source/grammar-examples.mjs";
 import { buildReading, buildListening } from "./source/build-media.mjs";
 import { buildPractice } from "./source/build-practice.mjs";
@@ -2340,6 +2341,13 @@ function resolveVocabExample(row) {
 }
 
 const vocabTeachingSenses = readSource("vocab-teaching-senses.json");
+const wrongReadings = readSource("vocab-wrong-readings.json").wrong;
+
+// 企業 means 企業. Whoever reads Chinese finds the answer in the question, so for a word whose
+// characters are all in its Chinese meaning the quiz asks how it is read.
+const toChinese = Converter({ from: "jp", to: "tw" });
+const sameInChinese = (term, meaningZh) =>
+  [...term].every((char) => !/\p{Script=Han}/u.test(char) || meaningZh.includes(char) || meaningZh.includes(toChinese(char)));
 
 function periodFor(index, caps) {
   return periods[caps.findIndex((cap) => index + 1 <= cap)];
@@ -2371,6 +2379,9 @@ function loadWords() {
     const level = vocabHalf[row.id];
     if (!level) throw new Error("單字缺少分級：" + row.id + " " + row.term);
     const hasKanji = /[一-龯]/.test(row.term);
+    // A word with several meanings is asked for the one its sentence uses, never for its reading.
+    const severalMeanings =
+      new Set((vocabTeachingSenses[row.id] ?? []).map((sense) => sense.meaningZh)).size > 1;
     return {
       id: row.id,
       level,
@@ -2382,6 +2393,10 @@ function loadWords() {
       readingQuizEligible: hasKanji && row.reading !== row.term &&
         new Set([row.reading, ...(vocabTeachingSenses[row.id] ?? [])
           .map((sense) => sense.reading || row.reading)]).size === 1,
+      ...(wrongReadings[row.id] && !severalMeanings ? {
+        wrongReadings: wrongReadings[row.id],
+        sameInChinese: sameInChinese(row.term, meaningZh),
+      } : {}),
       meaningZh,
       meaningEn: row.glossEn,
       ...(vocabTeachingSenses[row.id] ? {
@@ -2399,8 +2414,8 @@ function loadWords() {
       // Speak the kana, not the word form. A speech engine reading 最中 off the kanji
       // says もなか (the sweet), 空く says あく, 仏 says ぶつ — the card then teaches one
       // reading and plays another. The kana is unambiguous, and nothing is given away
-      // by it: the study quiz asks for the meaning, and the 漢字読み practice questions
-      // carry no audio at all.
+      // by it: the study quiz plays it before the answer only when it asks for the meaning,
+      // and the 漢字読み practice questions carry no audio at all.
       audioText: row.reading || row.term,
       unlockPeriod: halfYearPeriod(vocabOrder, row.id, level),
       tags: [...new Set([...(row.pos || []).slice(0, 2), level])],

@@ -17,6 +17,9 @@ for (const file of fs.readdirSync(periodsRoot).sort()) {
   vocabulary.push(...(payload.vocabulary || []));
 }
 const authority = new Map(loadVocabAuthority().map((row) => [row.id, row]));
+const wordListReadings = new Map();
+for (const { term, reading } of JSON.parse(fs.readFileSync(path.join(root, "scripts", "source", "waller-spine.json"), "utf8")).words)
+  if (reading) wordListReadings.set(term, [...(wordListReadings.get(term) ?? []), reading]);
 
 const KANA_ONLY = /^[ぁ-ゟァ-ヿー]+$/;
 const HAS_KANJI = /[一-龯]/;
@@ -64,6 +67,17 @@ for (const item of vocabulary) {
       reading: item.reading,
       reason: "kana headword does not read as itself",
     });
+  }
+  // Every wrong reading of a 讀音 question has to be wrong, and the kana the word is written
+  // with have to be in all of them, or the odd one out gives the answer away.
+  if (item.wrongReadings) {
+    const ending = /[ぁ-ゖ]*$/.exec(item.term)[0];
+    const right = [...authority.values()].filter((row) => row.term === item.term).map((row) => row.reading)
+      .concat(wordListReadings.get(item.term) ?? []);
+    if (item.wrongReadings.length < 3 || new Set(item.wrongReadings).size !== item.wrongReadings.length ||
+        item.wrongReadings.some((reading) => right.includes(reading) || !KANA_ONLY.test(reading) || !reading.endsWith(ending))) {
+      failures.push({ id: item.id, term: item.term, wrong: item.wrongReadings, right, reason: "unusable wrong reading" });
+    }
   }
   if (item.readingQuizEligible && !HAS_KANJI.test(item.term)) {
     failures.push({

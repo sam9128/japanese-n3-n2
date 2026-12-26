@@ -145,6 +145,13 @@ assert.ok(!sharesMeaning("送達；寄到", "收到"));
 for (const card of vocabulary.filter((entry, index) => index % 9 === 0 && !entry.senses)) {
   const question = buildQuizQuestion(card, vocabulary);
   assert.equal(question.options.length, 4, `${card.id} 應有四個選項`);
+  // 企業 means 企業, so it is asked by its reading.
+  assert.equal(question.asks, card.sameInChinese ? "reading" : undefined, card.id);
+  if (question.asks) {
+    assert.equal(question.options[question.correctIndex], card.reading);
+    assert.ok(question.options.every((option) => option === card.reading || card.wrongReadings.includes(option)));
+    continue;
+  }
   for (const option of question.options) {
     if (option === question.correctMeaning) continue;
     assert.ok(!sharesMeaning(option, question.correctMeaning),

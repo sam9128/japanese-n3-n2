@@ -837,7 +837,8 @@ a {
 .study-quiz-footer button {
   color: var(--green);
 }
-.study-quiz-footer button:disabled {
+.study-quiz-footer button:disabled,
+.lesson-top button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }

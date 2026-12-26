@@ -149,6 +149,23 @@ export function buildQuizQuestion(item, allCandidates, random = Math.random, eve
     };
   }
   const correctMeaning = item.meaningZh || item.usageZh || "";
+  if (item.sameInChinese) {
+    const options = shuffleItems(
+      [item.reading, ...shuffleItems(item.wrongReadings, random).slice(0, STUDY_QUIZ_OPTION_COUNT - 1)],
+      random,
+    );
+    return {
+      itemId: item.id,
+      asks: "reading",
+      term: item.term,
+      reading: item.reading,
+      category: item.category,
+      audioText: item.audioText,
+      correctMeaning,
+      correctIndex: options.indexOf(item.reading),
+      options,
+    };
+  }
   // Words of the same kind first: a verb among nouns can be ruled out without reading it.
   const kind = wordKind(item);
   const candidates = shuffleItems(categoryDistractors(item, allCandidates), random);

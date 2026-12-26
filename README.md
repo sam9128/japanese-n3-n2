@@ -50,6 +50,13 @@ node scripts/rebuild-vocab-authority.mjs
 手動審定過的讀音（詞表與 JMdict 不一致的那幾條）放在 `scripts/source/vocab-reading-review.json`，
 重建時會自動套回，`validate-content.mjs` 也會重算把關。
 
+每日小測驗中，漢字和中文意思相同的單字（例如 企業）改考讀音，否則不用學日文也答得出來。錯誤讀音由下面這支腳本依 JMdict
+產生，存成 `scripts/source/vocab-wrong-readings.json`；單字的詞形或讀音改過之後要先重跑它，再重新產生教材：
+
+```bash
+node scripts/build-wrong-readings.mjs
+```
+
 例句繁體中文直譯保存在 `scripts/source/example-translations-zh.json`，網站執行時不會連線翻譯服務。新增例句後可執行 `pnpm run translate:examples` 補齊缺漏，再重新產生與驗證教材；此命令只傳送公開教材例句，不傳送使用者資料。
 
 N3／N2 單字與文法會以時雨之町的公開分類頁交叉校對，但不轉載其受著作權保護的講解、例句與測驗。「分科練習」依日檢 N3／N2 的大問出題：每月文字・語彙與文法各是一份正式考卷的題數（N3 58 題、N2 54 題），另有閱讀 70 篇、聽力 162 組，級別、篇幅、每篇題數與選項數都照正式考試，題目全部自編。

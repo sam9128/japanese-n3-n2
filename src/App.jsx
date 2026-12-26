@@ -397,6 +397,7 @@ function StudyQuizPanel({
   const assessedSense = card?.senses?.find((sense) => sense.id === question.senseId);
   const feedbackExample = assessedSense?.example ?? card?.examples?.[0];
   const streak = Number(answer?.streak) || 0;
+  const asksReading = question.asks === "reading";
   return (
     <div className="lesson-card study-quiz-card" ref={cardRef}>
       <div className="lesson-top">
@@ -404,19 +405,28 @@ function StudyQuizPanel({
           {isReview ? "複習" : "本批練習"} · 第 {currentIndex + 1} /{" "}
           {questions.length} 題
         </span>
-        <button onClick={() => speakJapanese(question.audioText, settings)}>
-          播放題目
+        <button
+          disabled={asksReading && !answer}
+          onClick={() => speakJapanese(question.audioText, settings)}
+        >
+          {asksReading ? "播放讀音" : "播放題目"}
         </button>
       </div>
       <div key={`${quiz.id}-${currentIndex}`} className={`study-quiz-main${slideIn ? " slide-in" : ""}`}>
         <div className="study-quiz-prompt">
           <span className="quiz-type">
-            {question.category === "grammar" ? "文法" : "單字"}
+            {question.category === "grammar" ? "文法" : asksReading ? "單字 · 讀音" : "單字"}
           </span>
           <h2 lang="ja">{question.term}</h2>
-          <p className="reading" lang="ja">{question.reading}</p>
+          {!asksReading && <p className="reading" lang="ja">{question.reading}</p>}
           {question.context && <p lang="ja">{question.context}</p>}
-          <p>{question.context ? "這個詞在句中是什麼意思？" : "請選出最接近的中文意思。"}</p>
+          <p>
+            {asksReading
+              ? "這個詞怎麼讀？"
+              : question.context
+                ? "這個詞在句中是什麼意思？"
+                : "請選出最接近的中文意思。"}
+          </p>
         </div>
         <div className="study-quiz-options">
           {question.options.map((option, optionIndex) => {
@@ -437,7 +447,7 @@ function StudyQuizPanel({
                 onClick={() => onAnswer(optionIndex)}
               >
                 <b>{String.fromCharCode(65 + optionIndex)}</b>
-                <span>{option}</span>
+                <span lang={asksReading ? "ja" : undefined}>{option}</span>
               </button>
             );
           })}
@@ -1161,7 +1171,7 @@ function TodayView({
         const record = reviewMode || question.review ? store.recordQuizAnswer : store.answerStudyCard;
         await record(item, correct, {
           selectedOption: question.options[selectedIndex],
-          correctOption: question.correctMeaning,
+          correctOption: question.options[question.correctIndex],
           ...(question.senseId ? { senseId: question.senseId } : {}),
           ...(question.senseRevision ? { senseRevision: question.senseRevision } : {}),
           ...(question.contextId ? { contextId: question.contextId } : {}),
