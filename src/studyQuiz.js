@@ -92,6 +92,23 @@ export function categoryDistractors(item, allCandidates = []) {
   );
 }
 
+/** 動詞, 形容詞, 副詞 and the like, or 名詞, from the card's first part-of-speech code. */
+export function wordKind(item) {
+  const [tag = ""] = item.tags || [];
+  if (/^v/.test(tag)) return "verb";
+  if (/^adj/.test(tag)) return "adjective";
+  return /^(adv|conj|int|exp|prt)/.test(tag) ? "adverb" : "noun";
+}
+
+const meaningsIn = (text) =>
+  text.replace(/（[^）]*）/g, "").split(/[；;、，,]/).map((part) => part.trim()).filter(Boolean);
+
+/** Whether two cards share a meaning, which would make both options right. */
+export function sharesMeaning(one, other) {
+  const meanings = new Set(meaningsIn(one));
+  return meaningsIn(other).some((meaning) => meanings.has(meaning));
+}
+
 export function buildQuizQuestion(item, allCandidates, random = Math.random, events = []) {
   const senses = item.senses?.filter((sense) => sense.quizSentence && sense.meaningZh) ?? [];
   if (new Set(senses.map((sense) => sense.meaningZh)).size >= 2) {
@@ -132,19 +149,19 @@ export function buildQuizQuestion(item, allCandidates, random = Math.random, eve
     };
   }
   const correctMeaning = item.meaningZh || item.usageZh || "";
-  const distractors = Array.from(
-    new Map(
-      categoryDistractors(item, allCandidates)
-        .map((candidate) => [candidate.meaningZh || candidate.usageZh, candidate])
-        .filter(([meaning]) => meaning && meaning !== correctMeaning),
-    ).keys(),
-  );
-  const options = shuffleItems(
-    [correctMeaning, ...shuffleItems(distractors, random).slice(0, 3)].filter(
-      Boolean,
-    ),
-    random,
-  );
+  // Words of the same kind first: a verb among nouns can be ruled out without reading it.
+  const kind = wordKind(item);
+  const candidates = shuffleItems(categoryDistractors(item, allCandidates), random);
+  const distractors = new Set();
+  for (const candidate of [
+    ...candidates.filter((other) => wordKind(other) === kind),
+    ...candidates.filter((other) => wordKind(other) !== kind),
+  ]) {
+    if (distractors.size === STUDY_QUIZ_OPTION_COUNT - 1) break;
+    const meaning = candidate.meaningZh || candidate.usageZh;
+    if (meaning && !sharesMeaning(meaning, correctMeaning)) distractors.add(meaning);
+  }
+  const options = shuffleItems([correctMeaning, ...distractors].filter(Boolean), random);
   return {
     itemId: item.id,
     term: item.term,

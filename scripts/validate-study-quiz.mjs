@@ -7,7 +7,9 @@ import {
   pickQuizItems,
   quizWeight,
   rememberQuizRound,
+  sharesMeaning,
   STUDY_QUIZ_MIN_WEIGHT,
+  wordKind,
 } from "../src/studyQuiz.js";
 
 const cards = Array.from({ length: 8 }, (_, index) => ({
@@ -134,9 +136,25 @@ assert.deepEqual(remembered[0], ["card-7"], "最新 quiz 輪次應放在最前�
 const readPack = (path) => JSON.parse(readFileSync(
   new URL(`../public/content/${path}`, import.meta.url), "utf8",
 ));
-const senseCards = readPack("index.json").periods
-  .flatMap((period) => readPack(`periods/${period}.json`).vocabulary)
-  .filter((card) => card.senses?.length);
+const vocabulary = readPack("index.json").periods
+  .flatMap((period) => readPack(`periods/${period}.json`).vocabulary);
+
+// ----------------------------------------------------- one right answer, no give-aways
+assert.ok(sharesMeaning("開始（做某事）；起步", "開始"), "括號內的補充不影響是否同義");
+assert.ok(!sharesMeaning("送達；寄到", "收到"));
+for (const card of vocabulary.filter((entry, index) => index % 9 === 0 && !entry.senses)) {
+  const question = buildQuizQuestion(card, vocabulary);
+  assert.equal(question.options.length, 4, `${card.id} 應有四個選項`);
+  for (const option of question.options) {
+    if (option === question.correctMeaning) continue;
+    assert.ok(!sharesMeaning(option, question.correctMeaning),
+      `${card.term} 的選項「${option}」也是正確意思`);
+    assert.ok(vocabulary.some((other) => other.meaningZh === option && wordKind(other) === wordKind(card)),
+      `${card.term} 的選項「${option}」詞性不同，不讀也能刪掉`);
+  }
+}
+
+const senseCards = vocabulary.filter((card) => card.senses?.length);
 assert.ok(senseCards.length > 0, "生成教材應包含多義詞");
 for (const card of senseCards) {
   assert.ok(Number.isInteger(card.senseSourceSequence), `${card.id} 應保留字典來源`);
