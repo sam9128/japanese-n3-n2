@@ -170,10 +170,20 @@ async function uploadSnapshot(token, { fileId, name, envelope }) {
   return uploaded.json();
 }
 
+// What each cloud file held when this page last read or wrote it. Files are only ever
+// replaced whole, so an unchanged modifiedTime means there is nothing to fetch.
+const known = new Map();
+
 function createDriveAdapter(token) {
   return {
     listSnapshots: () => listSnapshotFiles(token),
-    downloadSnapshot: (file) => downloadSnapshot(token, file),
+    async downloadSnapshot(file) {
+      const seen = known.get(file.id);
+      if (seen?.modifiedTime === file.modifiedTime) return seen.envelope;
+      const envelope = await downloadSnapshot(token, file);
+      known.set(file.id, { modifiedTime: file.modifiedTime, envelope });
+      return envelope;
+    },
     async deleteSnapshots(files) {
       await Promise.all(
         files.map((file) =>
@@ -185,12 +195,13 @@ function createDriveAdapter(token) {
         ),
       );
     },
-    upsertDeviceSnapshot({ deviceId, existingFile, envelope }) {
-      return uploadSnapshot(token, {
+    async upsertDeviceSnapshot({ deviceId, existingFile, envelope }) {
+      const { id, modifiedTime } = await uploadSnapshot(token, {
         fileId: existingFile?.id || null,
         name: `${FILE_PREFIX}${deviceId}.json`,
         envelope,
       });
+      known.set(id, { modifiedTime, envelope });
     },
   };
 }

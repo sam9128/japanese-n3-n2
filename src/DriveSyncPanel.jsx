@@ -4,6 +4,7 @@ const STATUS_LABELS = {
   restoring: "正在恢復連線…",
   syncing: "同步中…",
   synced: "已同步",
+  waiting: "有新紀錄，半分鐘內或離開網頁時同步",
   offline: "離線，連線後可再同步",
   error: "同步失敗",
   "needs-reconnect": "需要重新連結",

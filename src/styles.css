@@ -2194,6 +2194,10 @@ a {
 .sync-state.synced i {
   background: #3f8b59;
 }
+.account-chip.waiting i,
+.sync-state.waiting i {
+  background: var(--gold);
+}
 .account-chip.syncing i,
 .account-chip.connecting i,
 .account-chip.restoring i,

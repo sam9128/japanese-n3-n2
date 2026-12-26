@@ -10,6 +10,8 @@ const FORCE_KEY = "nihongo-stairs-force-drive-sync";
 const DRIVE_AUTH_KEY = "nihongo-stairs-drive-auth";
 const DRIVE_SESSION_KEY = "nihongo-stairs-drive-session";
 const EXPIRY_BUFFER_MS = 30_000;
+// Every sync sends the whole record, so what changes in between travels together.
+const SYNC_EVERY_MS = 30_000;
 
 function readJsonStorage(storage, key) {
   try {
@@ -89,9 +91,9 @@ export function useGoogleDriveSync() {
     forgetDriveSession();
     setConnected(false);
     setStatus("needs-reconnect");
-    rememberDriveAuth({ enabled: true, lastSyncedAt });
+    rememberDriveAuth({ enabled: true });
     setError(message);
-  }, [lastSyncedAt]);
+  }, []);
 
   const syncNow = useCallback(async ({ force = false } = {}) => {
     if (!token.current || expiresAt.current <= Date.now() + EXPIRY_BUFFER_MS) {
@@ -103,6 +105,8 @@ export function useGoogleDriveSync() {
       return false;
     }
     syncing.current = true;
+    clearTimeout(timer.current); // what was waiting goes along
+    timer.current = undefined;
     setStatus("syncing");
     setError("");
     try {
@@ -113,7 +117,7 @@ export function useGoogleDriveSync() {
       if (forceRequested) localStorage.removeItem(FORCE_KEY);
       setLastSyncedAt(result.updatedAt);
       rememberDriveAuth({ enabled: true, lastSyncedAt: result.updatedAt });
-      setStatus("synced");
+      setStatus(timer.current ? "waiting" : "synced"); // answered during the sync
       if (result.localChanged) notifyRemoteApplied();
       return true;
     } catch (nextError) {
@@ -142,7 +146,7 @@ export function useGoogleDriveSync() {
       expiresAt.current = grant.expiresAt;
       setConnected(true);
       rememberDriveSession(grant);
-      rememberDriveAuth({ enabled: true, lastSyncedAt });
+      rememberDriveAuth({ enabled: true });
       return await syncNow();
     } catch (nextError) {
       setConnected(false);
@@ -150,7 +154,7 @@ export function useGoogleDriveSync() {
       setError(nextError.message);
       return false;
     }
-  }, [lastSyncedAt, syncNow]);
+  }, [syncNow]);
 
   const disconnect = useCallback(() => {
     token.current = null;
@@ -210,19 +214,25 @@ export function useGoogleDriveSync() {
   useEffect(() => {
     if (!connected) return undefined;
     const changed = (event) => {
-      clearTimeout(timer.current);
-      timer.current = setTimeout(
-        () => void syncNow({ force: Boolean(event.detail?.forceDrive) }),
-        1500,
-      );
+      if (event.detail?.forceDrive) return void syncNow({ force: true });
+      if (timer.current) return;
+      timer.current = setTimeout(() => void syncNow(), SYNC_EVERY_MS);
+      if (!syncing.current) setStatus("waiting");
     };
     const online = () => void syncNow();
+    // Leaving the page sends what is waiting; coming back fetches what other devices did.
+    const turned = () => {
+      if (document.visibilityState === "visible" || timer.current) void syncNow();
+    };
     window.addEventListener(DATA_CHANGED_EVENT, changed);
     window.addEventListener("online", online);
+    document.addEventListener("visibilitychange", turned);
     return () => {
       clearTimeout(timer.current);
+      timer.current = undefined;
       window.removeEventListener(DATA_CHANGED_EVENT, changed);
       window.removeEventListener("online", online);
+      document.removeEventListener("visibilitychange", turned);
     };
   }, [connected, syncNow]);
 
