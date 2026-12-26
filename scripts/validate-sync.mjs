@@ -123,15 +123,27 @@ const drive = fakeDrive([
     corrupted: true,
   },
 ]);
-let applied = local;
+// A device whose records can change while a sync is running, as db.js keeps them.
+function fakeDevice(records) {
+  const device = {
+    records,
+    loadLocal: async () => device.records,
+    async updateLocal(update) {
+      const snapshot = update(device.records);
+      const changed = !snapshotsEqual(device.records, snapshot);
+      device.records = snapshot;
+      return { snapshot, changed };
+    },
+  };
+  return device;
+}
+const desktop = fakeDevice(local);
 const result = await runDriveSnapshotSync({
   adapter: drive.adapter,
   deviceId: "desktop",
-  loadLocal: async () => local,
-  saveLocal: async (snapshot) => {
-    applied = snapshot;
-  },
+  ...desktop,
 });
+const applied = desktop.records;
 assert.equal(result.localChanged, true, "Google Drive 新資料應套用到本機");
 assert.equal(applied.studyEvents.length, 2, "手機與電腦事件都必須保留");
 assert.equal(drive.state().uploads, 1, "本裝置快照過期時應更新一次");
@@ -154,8 +166,7 @@ const forceDrive = fakeDrive([
 await runDriveSnapshotSync({
   adapter: forceDrive.adapter,
   deviceId: "desktop",
-  loadLocal: async () => local,
-  saveLocal: async () => {},
+  ...fakeDevice(local),
   force: true,
 });
 assert.equal(forceDrive.state().deletes, 1, "強制還原應刪除舊裝置快照");
@@ -164,6 +175,96 @@ assert.equal(
   forceDrive.state().files[0].envelope.snapshot.studyEvents.length,
   1,
   "強制還原不得重新混入舊雲端事件",
+);
+
+// ------------------------------------------------- answers given during a sync
+// Downloading takes seconds. The merge used to be written over whatever had been
+// answered in the meantime, and those answers were gone.
+const busy = fakeDevice(local);
+const slowDrive = fakeDrive([
+  {
+    id: "mobile-file",
+    name: "nihongo-stairs-sync-mobile.json",
+    modifiedTime: "2026-07-03T09:00:00Z",
+    envelope: envelope("mobile", mobile, "2026-07-03T09:00:00Z"),
+  },
+]);
+const { downloadSnapshot } = slowDrive.adapter;
+slowDrive.adapter.downloadSnapshot = async (file) => {
+  const answered = { id: "answered-meanwhile", occurredAt: "2026-07-03T12:00:00Z" };
+  busy.records = {
+    ...busy.records,
+    studyEvents: [...busy.records.studyEvents, answered],
+  };
+  return downloadSnapshot(file);
+};
+await runDriveSnapshotSync({
+  adapter: slowDrive.adapter,
+  deviceId: "desktop",
+  ...busy,
+});
+assert.deepEqual(
+  busy.records.studyEvents.map((item) => item.id),
+  ["answered-meanwhile", "local-event", "mobile-event"],
+  "同步期間作答的紀錄不得被雲端資料蓋掉",
+);
+assert.equal(
+  slowDrive.state().files.find((file) => file.envelope.deviceId === "desktop")
+    .envelope.snapshot.studyEvents.length,
+  3,
+  "同步期間的作答也要一起上傳",
+);
+
+// A restore that cannot upload must leave the old cloud copies where they are.
+const brokenDrive = fakeDrive([
+  {
+    id: "mobile-file",
+    name: "nihongo-stairs-sync-mobile.json",
+    modifiedTime: "2026-07-03T09:00:00Z",
+    envelope: envelope("mobile", mobile, "2026-07-03T09:00:00Z"),
+  },
+]);
+brokenDrive.adapter.upsertDeviceSnapshot = async () => {
+  throw new Error("offline");
+};
+await assert.rejects(
+  runDriveSnapshotSync({
+    adapter: brokenDrive.adapter,
+    deviceId: "desktop",
+    ...fakeDevice(local),
+    force: true,
+  }),
+);
+assert.equal(brokenDrive.state().files.length, 1, "上傳失敗時不得先刪掉雲端舊檔");
+
+// ------------------------------------------- 分科練習 answers from two devices
+const session = (updatedAt, view, media) => ({
+  settings: [{ id: "ui-session", value: { view, pages: { media }, updatedAt } }],
+});
+const phone = session("2026-12-26T10:00:00Z", "media", {
+  practiceAnswers: { q1: 0, q2: 1 },
+  answers: { r1: 2 },
+  summaries: { a: "手機寫的摘要" },
+});
+const laptop = session("2026-12-26T11:00:00Z", "mock", {
+  practiceAnswers: { q2: 3, q3: 2 },
+  summaries: { a: "電腦寫的摘要" },
+});
+for (const [name, both] of [
+  ["手機端", mergeSnapshots(phone, laptop)],
+  ["電腦端", mergeSnapshots(laptop, phone)],
+]) {
+  const { view, pages } = both.settings[0].value;
+  assert.equal(view, "mock", `${name}應停在較新的頁面`);
+  assert.deepEqual(pages.media.practiceAnswers, { q1: 0, q2: 3, q3: 2 }, `${name}兩台的作答都要保留`);
+  assert.deepEqual(pages.media.answers, { r1: 2 }, `${name}閱讀聽力作答要保留`);
+  assert.deepEqual(pages.media.summaries, { a: "電腦寫的摘要" }, `${name}同一篇摘要採用較新的`);
+}
+const settled = mergeSnapshots(laptop, phone);
+assert.equal(
+  mergeSnapshots(settled, phone).settings[0],
+  settled.settings[0],
+  "已合併過的紀錄不得每次同步都再寫一次",
 );
 
 assert.equal(isDriveEnvelope(null), false);

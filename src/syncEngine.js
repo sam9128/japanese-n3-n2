@@ -27,15 +27,13 @@ export async function runDriveSnapshotSync({
   adapter,
   deviceId,
   loadLocal,
-  saveLocal,
+  updateLocal,
   force = false,
 }) {
   if (!deviceId) throw new Error("Missing device identifier");
-  const local = await loadLocal();
   const files = await adapter.listSnapshots();
 
   if (force) {
-    if (files.length) await adapter.deleteSnapshots(files);
     const updatedAt = new Date().toISOString();
     await adapter.upsertDeviceSnapshot({
       deviceId,
@@ -44,9 +42,11 @@ export async function runDriveSnapshotSync({
         syncVersion: DRIVE_SYNC_VERSION,
         deviceId,
         updatedAt,
-        snapshot: local,
+        snapshot: await loadLocal(),
       },
     });
+    // The old copies go only once the new one is safely up.
+    if (files.length) await adapter.deleteSnapshots(files);
     return { localChanged: false, updatedAt, fileCount: 1 };
   }
 
@@ -61,13 +61,15 @@ export async function runDriveSnapshotSync({
     }),
   );
   const entries = downloaded.filter(Boolean);
-  let merged = local;
+  let cloud = {};
   for (const { envelope } of entries) {
-    merged = mergeSnapshots(merged, envelope.snapshot);
+    cloud = mergeSnapshots(cloud, envelope.snapshot);
   }
-
-  const localChanged = !snapshotsEqual(local, merged);
-  if (localChanged) await saveLocal(merged);
+  // Merged into what the device holds now, not what it held before the download: that
+  // takes seconds, and an answer given meanwhile used to be overwritten.
+  const { snapshot: merged, changed: localChanged } = await updateLocal(
+    (current) => mergeSnapshots(current, cloud),
+  );
 
   const own = latestOwnEntry(entries, deviceId);
   const needsUpload = !own || !snapshotsEqual(own.envelope.snapshot, merged);

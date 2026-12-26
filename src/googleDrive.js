@@ -1,4 +1,4 @@
-import { loadSnapshot, restoreSnapshot } from "./db";
+import { loadSnapshot, updateSnapshot } from "./db";
 import { runDriveSnapshotSync } from "./syncEngine";
 
 export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
@@ -200,7 +200,7 @@ export async function syncGoogleDrive(accessToken, { force = false } = {}) {
     adapter: createDriveAdapter(accessToken),
     deviceId: getDriveDeviceId(),
     loadLocal: loadSnapshot,
-    saveLocal: (snapshot) => restoreSnapshot(snapshot, { notify: false }),
+    updateLocal: updateSnapshot,
     force,
   });
 }

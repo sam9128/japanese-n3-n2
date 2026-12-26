@@ -82,6 +82,37 @@ export async function loadSnapshot() {
   return Object.fromEntries(entries);
 }
 
+/**
+ * Hands `update` everything stored and writes back the records it changed; nothing is
+ * removed. One transaction from reading to writing, so an answer cannot slip in between.
+ */
+export async function updateSnapshot(update) {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORES, "readwrite");
+    const current = {};
+    let snapshot;
+    let changed = false;
+    STORES.forEach((name, index) => {
+      tx.objectStore(name).getAll().onsuccess = ({ target }) => {
+        current[name] = target.result;
+        if (index < STORES.length - 1) return; // requests answer in order
+        snapshot = update(current);
+        for (const store of STORES) {
+          const known = new Set(current[store]);
+          for (const record of snapshot[store])
+            if (!known.has(record)) {
+              changed = true;
+              tx.objectStore(store).put(record);
+            }
+        }
+      };
+    });
+    tx.oncomplete = () => resolve({ snapshot, changed });
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
 export async function restoreSnapshot(
   snapshot,
   { notify = true, forceDrive = false } = {},
