@@ -353,6 +353,15 @@ function StudyQuizPanel({
   const finished = questions.length > 0 && answeredCount >= questions.length;
   const cardRef = useRef(null);
   const advance = finished ? onFinish : onNext;
+  // A mouse or a finger leaves the focus on what it pressed, and Enter, which moves on, would
+  // press that again. A control reached with Tab keeps the focus: its click has no detail.
+  useEffect(() => {
+    const onClick = (event) => {
+      if (event.detail) event.target.closest("a, summary, button")?.blur();
+    };
+    window.addEventListener("click", onClick, true); // on the way down: 播放例句 stops its clicks
+    return () => window.removeEventListener("click", onClick, true);
+  }, []);
   // Advancing used to leave the reader parked wherever the previous answer had
   // pushed them — the new question rendered above the fold. Bring the card back
   // to the top of the viewport on every change instead.
@@ -518,13 +527,18 @@ function StudyQuizPanel({
               <span>正確意思：{question.correctMeaning}</span>
             )}
             {question.contextTranslationZh && <p>{question.contextTranslationZh}</p>}
-            {onKnown && !question.review && answer.correct && (
-              <button
-                className="text-button already-known"
-                onClick={() => onKnown(question.itemId)}
-              >
-                很熟，別再問我
-              </button>
+            {card && onKnown && !question.review && answer.correct && (
+              // Pressed again it would only store the same thing twice.
+              answer.known ? (
+                <span>✓ 已標為很熟，不會再問</span>
+              ) : (
+                <button
+                  className="text-button already-known"
+                  onClick={() => onKnown(question.itemId)}
+                >
+                  很熟，別再問我
+                </button>
+              )
             )}
           </div>
         )}
@@ -1483,6 +1497,10 @@ function TodayView({
               reviewMode
                 ? null
                 : (itemId) => {
+                    updatePage(({ quiz, ...page }) => {
+                      const answer = { ...quiz.answers[quiz.current], streak: MASTERY_STREAK, known: true };
+                      return { ...page, quiz: { ...quiz, answers: { ...quiz.answers, [quiz.current]: answer } } };
+                    });
                     const item = quizItemsById.get(itemId);
                     if (item) storing.current = store.markKnown(item);
                   }
