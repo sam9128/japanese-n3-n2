@@ -854,6 +854,65 @@ a {
   border-color: var(--bad-line);
   color: var(--red);
 }
+/* On a computer the question stands in the middle of the card, its options under it. Once
+   answered they move to the left half and the explanation takes the right one: with
+   接下來 beside the card, three columns. */
+@media (min-width: 900px) {
+  .study-quiz-card {
+    display: flex;
+    flex-direction: column;
+    /* Tall enough for most explanations, so 下一題 does not move with every answer. */
+    min-height: 584px;
+    scroll-margin-top: 12px;
+  }
+  .study-quiz-main {
+    flex: 1;
+  }
+  /* As wide as that half from the start, or lines would break anew on the way. */
+  .study-quiz-main:not(.answered) > * {
+    width: calc(50% - 8px);
+    margin-inline: auto;
+  }
+  .study-quiz-main.answered {
+    display: grid;
+    grid-template: auto 1fr / repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
+  .study-quiz-prompt h2 {
+    font-size: clamp(34px, 3vw, 44px);
+    line-height: 1.2;
+  }
+  .study-quiz-options {
+    align-content: start;
+  }
+  .study-quiz-options button {
+    padding-block: 11px;
+  }
+  .study-quiz-feedback {
+    grid-area: 1 / 2 / span 2;
+    margin-top: 0;
+    align-content: start;
+  }
+  /* In half the width everything keeps to the left, and only the example stays large. */
+  .study-quiz-feedback .answer {
+    margin-top: 8px;
+  }
+  .study-quiz-feedback .example-line {
+    align-items: baseline;
+    justify-content: start;
+  }
+  .study-quiz-feedback .example-translation :is(p, strong) {
+    font-size: 16px;
+  }
+}
+/* A low screen would cut the last options off, so there they wait two by two. */
+@media (min-width: 900px) and (max-height: 860px) {
+  .study-quiz-main:not(.answered) > .study-quiz-options {
+    width: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
+}
 .study-quiz-footer button {
   color: var(--green);
 }
@@ -3369,6 +3428,14 @@ label.report-period {
   .study-quiz-main.slide-in {
     --y: 24px;
     animation: arrive 220ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  /* Beside the question it waits for the options to leave its place. */
+  @media (min-width: 900px) {
+    .study-quiz-feedback {
+      --x: 24px;
+      --y: 0px;
+      animation: arrive 240ms cubic-bezier(0.2, 0, 0, 1) 80ms backwards;
+    }
   }
   .drawer {
     transform-origin: top right;

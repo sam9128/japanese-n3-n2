@@ -372,6 +372,31 @@ function StudyQuizPanel({
     // Only ever scroll up — never drag the reader down to a card they can see.
     if (window.scrollY > top) window.scrollTo(0, top);
   }, [currentIndex, quiz?.id]);
+  // On a computer an answer sends the question and its options to the left half of the
+  // card, beside the explanation. They glide there from where they stood, and a card that
+  // a low screen cuts off comes into view on the way.
+  const stood = useRef(null);
+  const choose = useCallback((optionIndex) => {
+    const parts = ".study-quiz-prompt, .study-quiz-options button, .study-quiz-footer";
+    stood.current = [...cardRef.current.querySelectorAll(parts)].map((node) => [node, node.getBoundingClientRect()]);
+    onAnswer(optionIndex);
+  }, [onAnswer]);
+  useLayoutEffect(() => {
+    const moved = stood.current;
+    stood.current = null;
+    if (!moved || !matchMedia("(min-width: 900px)").matches) return;
+    const { scrollY } = window;
+    cardRef.current.scrollIntoView({ block: "nearest" });
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const scrolled = window.scrollY - scrollY;
+    const glide = (node, x, y) =>
+      node.animate({ transform: [`translate(${x}px, ${y}px)`, "none"] }, { duration: 240, easing: "cubic-bezier(0.2, 0, 0, 1)" });
+    for (const [node, from] of moved) {
+      const to = node.getBoundingClientRect();
+      glide(node, from.left - to.left, from.top - to.top - scrolled);
+    }
+    if (scrolled) glide(cardRef.current.closest(".today-view"), 0, scrolled);
+  }, [answer]);
   // On a keyboard: 1–4 answers, Enter or Space moves on. Cheap, and it makes a
   // long study session on a laptop far less tedious than reaching for the mouse.
   useEffect(() => {
@@ -383,7 +408,7 @@ function StudyQuizPanel({
         const index = Number(event.key) - 1;
         if (index < (question?.options.length || 0)) {
           event.preventDefault();
-          onAnswer(index);
+          choose(index);
         }
         return;
       }
@@ -396,7 +421,7 @@ function StudyQuizPanel({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [answer, question, onAnswer, advance]);
+  }, [answer, question, choose, advance]);
   if (!question) return null;
   const card = cardsById?.get(question.itemId);
   const assessedSense = card?.senses?.find((sense) => sense.id === question.senseId);
@@ -418,7 +443,7 @@ function StudyQuizPanel({
           {asksReading ? "播放讀音" : "播放題目"}
         </button>
       </div>
-      <div key={`${quiz.id}-${currentIndex}`} className={`study-quiz-main${slideIn ? " slide-in" : ""}`}>
+      <div key={`${quiz.id}-${currentIndex}`} className={`study-quiz-main${slideIn ? " slide-in" : ""}${answer ? " answered" : ""}`}>
         <div className="study-quiz-prompt">
           <span className="quiz-type">
             {question.category === "grammar" ? "文法" : asksReading ? "單字 · 讀音" : "單字"}
@@ -450,7 +475,7 @@ function StudyQuizPanel({
                 key={`${question.itemId}:${option}`}
                 className={`${isSelected ? "selected" : ""} ${stateClass}`}
                 disabled={Boolean(answer)}
-                onClick={() => onAnswer(optionIndex)}
+                onClick={() => choose(optionIndex)}
               >
                 <b>{String.fromCharCode(65 + optionIndex)}</b>
                 <span lang={asksReading ? "ja" : undefined}>{option}</span>
