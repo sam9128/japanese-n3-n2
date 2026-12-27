@@ -85,6 +85,7 @@ const DEFAULT_PAGE_STATES = {
     quiz: null,
     recentQuizRounds: [],
     reviewRound: 0,
+    reviewFirst: null, // the day the learner chose to take the due cards first
   },
   library: {
     query: "",
@@ -337,6 +338,7 @@ function StudyQuizPanel({
   onNext,
   onFinish,
   onKnown = null,
+  switcher = null,
   slideIn = false,
 }) {
   const questions = quiz?.questions || [];
@@ -408,6 +410,7 @@ function StudyQuizPanel({
           {isReview ? "複習" : "本批練習"} · 第 {currentIndex + 1} /{" "}
           {questions.length} 題
         </span>
+        {switcher}
         <button
           disabled={asksReading && !answer}
           onClick={() => speakJapanese(question.audioText, settings)}
@@ -510,7 +513,7 @@ function StudyQuizPanel({
           </b>
         </span>
         <button disabled={!answer} onClick={advance}>
-          {finished ? (reviewMode ? "下一輪" : "完成這一輪") : "下一題"}
+          {finished ? (reviewMode && outstanding > 0 ? "下一輪" : "完成這一輪") : "下一題"}
         </button>
       </footer>
     </div>
@@ -1014,38 +1017,6 @@ function TodayView({
     [unlocked.v, unlocked.g, store.progress, today],
   );
   const { batches, reviewReason } = plan;
-  // Mastering the last card of a batch opens the next one. The page stays until the round is
-  // over, or that card's explanation would vanish and the reviews after it never be asked.
-  const [quizPeriod, quizBatch] = pageState.quiz?.batchKey?.split(":") ?? [];
-  const ending = quizPeriod === activePeriod && isRoundEnding(pageState.quiz) && batches[quizBatch];
-  const { batchIndex, cards, reviewMode } = ending
-    ? { batchIndex: Number(quizBatch), cards: ending, reviewMode: false }
-    : plan;
-  // Read the pace per half rather than as one total: this page only teaches 單字
-  // and 文法, so a surplus here is spendable only somewhere else.
-  const balance = useMemo(() => studyBalance(dailyPace), [dailyPace]);
-  const completedInBatch = cards.filter((item) =>
-    STRONG_RATINGS.has(store.progress[item.id]?.rating),
-  ).length;
-  const batchCards = useMemo(() => {
-    const grammar = cards.filter((item) => item.category === "grammar").length;
-    return { grammar, vocabulary: cards.length - grammar };
-  }, [cards]);
-  const [notice, setNotice] = useState("");
-  // In review mode each finished round bumps the counter, which changes the key
-  // and lets the quiz effect below start a fresh round — the endless loop that
-  // runs until Monday raises the weekly cap.
-  const reviewRound = Number(pageState.reviewRound) || 0;
-  const batchKey = reviewMode
-    ? `${activePeriod}:review:${reviewRound}`
-    : `${activePeriod}:${batchIndex}`;
-  const activeQuiz =
-    pageState.quiz?.batchKey === batchKey ? pageState.quiz : null;
-  // The question the page opened on arrives with the page; the ones after it slide in.
-  const questionKey = activeQuiz && `${activeQuiz.id}-${activeQuiz.current}`;
-  const openedOn = useRef(null);
-  openedOn.current ??= questionKey;
-  const slideIn = questionKey !== openedOn.current;
   const quizCandidates = useMemo(
     () => [...unlocked.v, ...unlocked.g],
     [unlocked.v, unlocked.g],
@@ -1063,12 +1034,56 @@ function TodayView({
     () => quizCandidates.filter((item) => store.progress[item.id] && store.progress[item.id].rating !== "easy"),
     [quizCandidates, store.progress],
   );
-  const dueCount = useMemo(
-    () => dueReviews(learnedQuizPool, store.progress, undefined, Infinity).length,
-    [learnedQuizPool, store.progress],
+  const dueCards = useMemo(
+    () => dueReviews(learnedQuizPool, store.progress, today, Infinity),
+    [learnedQuizPool, store.progress, today],
   );
+  // In review mode each finished round bumps the counter, which changes the key
+  // and lets the quiz effect below start the next one.
+  const reviewRound = Number(pageState.reviewRound) || 0;
+  const reviewKey = `${activePeriod}:review:${reviewRound}`;
+  // The learner may take the due cards first while new ones wait: a choice for one day, or with
+  // hundreds due the new ones would not come up again. A round that has begun stays until it is
+  // closed, or the explanation of its last card would vanish.
+  const reviewFirst =
+    !plan.reviewMode &&
+    (pageState.quiz?.batchKey === reviewKey ||
+      (pageState.reviewFirst === today.toDateString() && dueCards.length > 0));
+  // Mastering the last card of a batch opens the next one. The page stays until the round is
+  // over, or that card's explanation would vanish and the reviews after it never be asked.
+  const [quizPeriod, quizBatch] = pageState.quiz?.batchKey?.split(":") ?? [];
+  const ending = quizPeriod === activePeriod && isRoundEnding(pageState.quiz) && batches[quizBatch];
+  const { batchIndex, cards, reviewMode } = reviewFirst
+    ? { ...plan, reviewMode: true }
+    : ending
+      ? { batchIndex: Number(quizBatch), cards: ending, reviewMode: false }
+      : plan;
+  // Read the pace per half rather than as one total: this page only teaches 單字
+  // and 文法, so a surplus here is spendable only somewhere else.
+  const balance = useMemo(() => studyBalance(dailyPace), [dailyPace]);
+  const completedInBatch = cards.filter((item) =>
+    STRONG_RATINGS.has(store.progress[item.id]?.rating),
+  ).length;
+  const batchCards = useMemo(() => {
+    const grammar = cards.filter((item) => item.category === "grammar").length;
+    return { grammar, vocabulary: cards.length - grammar };
+  }, [cards]);
+  const [notice, setNotice] = useState("");
+  // The day the learner chose to go on drilling with nothing left that is due.
+  const [extraDay, setExtraDay] = useState(null);
+  const extra = extraDay === today.toDateString();
+  const batchKey = reviewMode ? reviewKey : `${activePeriod}:${batchIndex}`;
+  const activeQuiz =
+    pageState.quiz?.batchKey === batchKey ? pageState.quiz : null;
+  // The question the page opened on arrives with the page; the ones after it slide in.
+  const questionKey = activeQuiz && `${activeQuiz.id}-${activeQuiz.current}`;
+  const openedOn = useRef(null);
+  openedOn.current ??= questionKey;
+  const slideIn = questionKey !== openedOn.current;
   const previousBatchKey = useRef(batchKey);
-  useEffect(() => {
+  // These three run before the screen is painted, or the "batch done" card would flash
+  // between one round and the next.
+  useLayoutEffect(() => {
     if (previousBatchKey.current !== batchKey) {
       updatePage((current) => ({
         ...current,
@@ -1081,7 +1096,7 @@ function TodayView({
   // reached 記得 exactly once — which is what stops a card filling its two-correct
   // streak twice in the same pass — and cards answered wrong simply reappear in
   // the next round, so there is no separate re-queue to keep in step.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (reviewMode || !cards.length || activeQuiz) return;
     const outstanding = roundCards(cards, store.progress);
     if (!outstanding.length) return;
@@ -1117,9 +1132,9 @@ function TodayView({
     updatePage,
   ]);
   // Review mode has no cards to reveal, so the quiz starts straight away and a
-  // new round begins as soon as the previous one is finished.
-  useEffect(() => {
-    if (!reviewMode || activeQuiz) return;
+  // new round begins as soon as the previous one is finished, while cards are due.
+  useLayoutEffect(() => {
+    if (!reviewMode || activeQuiz || !(dueCards.length || extra)) return;
     const questions = buildStudyQuiz({
       pool: learnedQuizPool.length ? learnedQuizPool : quizCandidates,
       allCandidates: quizCandidates,
@@ -1146,6 +1161,8 @@ function TodayView({
     reviewMode,
     activeQuiz,
     batchKey,
+    dueCards,
+    extra,
     learnedQuizPool,
     pageState.recentQuizRounds,
     quizCandidates,
@@ -1153,8 +1170,11 @@ function TodayView({
     store.events,
     updatePage,
   ]);
+  // The answer being stored. The next round is picked from what is stored, so it waits for
+  // this: a slow phone would otherwise be asked the same card again.
+  const storing = useRef(null);
   const answerQuiz = useCallback(
-    async (selectedIndex) => {
+    (selectedIndex) => {
       const quiz = pageState.quiz;
       const currentIndex = quiz?.current || 0;
       const question = quiz?.questions?.[currentIndex];
@@ -1186,7 +1206,7 @@ function TodayView({
         // Review mode is drilling material already mastered, so it only records
         // the attempt and must not be able to knock a card back down.
         const record = reviewMode || question.review ? store.recordQuizAnswer : store.answerStudyCard;
-        await record(item, correct, {
+        storing.current = record(item, correct, {
           selectedOption: question.options[selectedIndex],
           correctOption: question.options[question.correctIndex],
           ...(question.senseId ? { senseId: question.senseId } : {}),
@@ -1222,26 +1242,34 @@ function TodayView({
       };
     });
   }, [updatePage]);
-  const finishQuiz = useCallback(() => {
+  const finishQuiz = useCallback(async () => {
+    const { quiz } = pageState;
+    const itemIds = quiz.questions.map((question) => question.itemId);
+    const moreDue = dueCards.some((item) => !itemIds.includes(item.id));
+    await storing.current?.catch(() => {});
+    if (reviewFirst && !moreDue) setNotice("到期的單字文法都複習完了，接著學新卡。");
     updatePage((current) => {
-      const itemIds = current.quiz?.questions?.map((question) => question.itemId);
+      if (current.quiz?.id !== quiz.id) return current; // pressed twice while it waited
       return {
         ...current,
         // Clearing the round lets the effect build the next one from whatever is
         // still outstanding — which is how a card answered wrong comes back.
         quiz: null,
+        reviewFirst: moreDue ? current.reviewFirst : null,
         // Bumping the round is what makes review mode loop: the key changes, so
         // the effect above immediately builds the next set of questions.
         reviewRound: reviewMode
           ? (Number(current.reviewRound) || 0) + 1
           : current.reviewRound,
-        recentQuizRounds: rememberQuizRound(
-          current.recentQuizRounds || [],
-          itemIds || [],
-        ),
+        recentQuizRounds: rememberQuizRound(current.recentQuizRounds || [], itemIds),
       };
     });
-  }, [batchKey, reviewMode, updatePage]);
+  }, [dueCards, pageState, reviewFirst, reviewMode, updatePage]);
+  // The round goes too, or one that is ending would hold the page.
+  const setReviewFirst = async (on) => {
+    await storing.current?.catch(() => {});
+    updatePage((current) => ({ ...current, quiz: null, reviewFirst: on ? today.toDateString() : null }));
+  };
   // The unlock notice used to be raised by the rating buttons. Answering masters
   // a card now, so it is raised by the batch pointer moving on.
   //
@@ -1292,7 +1320,7 @@ function TodayView({
                 ? // Kept short on purpose: the card below carries the dates and
                   // the numbers, and this paragraph sits right above it.
                   "這個月的單字與文法都達標了。剩下的時間交給閱讀和聽力 —— 檢定的四個科目是分開計分的，另外兩科不會因為卡片背得多而變好。"
-                : `到第 ${plan.allowance.week} 週為止，累計可開放 ${plan.allowance.vocabulary} 個單字、${plan.allowance.grammar} 條文法，都已放出。接下來進入複習模式，小測驗會一輪接一輪，直到 ${nextUnlockText} 自動開放新進度。`}
+                : `到第 ${plan.allowance.week} 週為止，累計可開放 ${plan.allowance.vocabulary} 個單字、${plan.allowance.grammar} 條文法，都已放出。接下來先複習到期的卡，${nextUnlockText}自動開放新進度。`}
             </p>
           </div>
           <div className="today-ring">
@@ -1323,13 +1351,26 @@ function TodayView({
               cardsById={quizItemsById}
               reviewMode
               slideIn={slideIn}
-              outstanding={dueCount}
+              outstanding={dueCards.length}
               onAnswer={answerQuiz}
               onNext={nextQuizQuestion}
               onFinish={finishQuiz}
             />
-          ) : (
+          ) : dueCards.length || extra ? (
             <Empty text="正在準備下一輪小測驗…" />
+          ) : (
+            <div className="lesson-card batch-done" role="status">
+              <div className="lesson-top">
+                <span>複習完成</span>
+              </div>
+              <div className="batch-done-main">
+                <strong>今天的單字文法都複習完了</strong>
+                <p>想多練，可以再抽其他背過的單字和文法。</p>
+                <button className="primary" onClick={() => setExtraDay(today.toDateString())}>
+                  繼續加練
+                </button>
+              </div>
+            </div>
           )}
           <MediaShortcuts goMedia={goMedia} unlocked={unlocked}>
             {monthDone ? (
@@ -1396,16 +1437,29 @@ function TodayView({
             cardsById={quizItemsById}
             reviewMode={reviewMode}
             slideIn={slideIn}
-            outstanding={reviewMode ? 0 : roundCards(cards, store.progress).length}
+            outstanding={reviewMode ? dueCards.length : roundCards(cards, store.progress).length}
             onAnswer={answerQuiz}
             onNext={nextQuizQuestion}
             onFinish={finishQuiz}
+            // Two buttons rather than one that changes: focus would stay on it, and Enter
+            // for the next question would switch back instead.
+            switcher={
+              reviewFirst ? (
+                <button key="new" className="switcher" onClick={() => setReviewFirst(false)}>
+                  回到新卡
+                </button>
+              ) : dueCards.length > 0 && (
+                <button key="due" className="switcher" onClick={() => setReviewFirst(true)}>
+                  先複習<span>到期的</span> {dueCards.length} 張
+                </button>
+              )
+            }
             onKnown={
               reviewMode
                 ? null
                 : (itemId) => {
                     const item = quizItemsById.get(itemId);
-                    if (item) void store.markKnown(item);
+                    if (item) storing.current = store.markKnown(item);
                   }
             }
           />

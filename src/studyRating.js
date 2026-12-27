@@ -66,10 +66,16 @@ const DAY = 24 * 60 * 60 * 1000;
 // Days until a learned card is asked again, by how many reviews in a row were right.
 const REVIEW_GAPS = [7, 14, 30, 60, 120];
 
-/** How far through its gap a card is: 1 is due today, 2 is twice as long as planned. */
+const midnight = (time) => new Date(time).setHours(0, 0, 0, 0);
+
+/**
+ * How far through its gap a card is: 1 is due today, 2 is twice as long as planned.
+ * Counted in dates, so a card missed at night is due in the morning.
+ */
 function lateness(record, now) {
   const gap = record.lastQuizCorrect === false ? 1 : REVIEW_GAPS[Math.min(record.reviews || 0, REVIEW_GAPS.length - 1)];
-  return (now - (Date.parse(record.lastQuizAt || record.updatedAt) || 0)) / (gap * DAY);
+  const last = Date.parse(record.lastQuizAt || record.updatedAt) || 0;
+  return Math.round((midnight(now) - midnight(last)) / DAY) / gap;
 }
 
 /**

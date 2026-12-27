@@ -709,6 +709,21 @@ a {
   background: none;
   cursor: pointer;
 }
+/* To the due cards while new ones wait, and back. */
+.lesson-top .switcher {
+  margin: 0 18px 0 auto;
+  font-weight: 700;
+}
+.batch-done {
+  align-self: start;
+}
+.batch-done-main {
+  padding: 56px 26px;
+  text-align: center;
+}
+.batch-done-main strong {
+  font: 700 21px "Noto Serif JP", serif;
+}
 .study-quiz-card {
   min-width: 0;
 }
@@ -2412,6 +2427,12 @@ a {
   }
   .lesson-top button {
     font-size: 12px;
+  }
+  .lesson-top .switcher {
+    margin-right: 0;
+  }
+  .lesson-top .switcher span {
+    display: none;
   }  .reading {
     margin: 8px 0;
     font-size: 13px;

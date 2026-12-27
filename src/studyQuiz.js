@@ -202,7 +202,7 @@ export function buildQuizQuestion(item, allCandidates, random = Math.random, eve
   };
 }
 
-/** A round of review mode: the cards that are due, then any others, the shaky ones more often. */
+/** A round of review mode: the cards that are due, or once none are, any others, the shaky ones more often. */
 export function buildStudyQuiz({
   pool,
   allCandidates,
@@ -213,15 +213,8 @@ export function buildStudyQuiz({
   now = Date.now(),
 }) {
   const due = dueReviews(pool, progress, now, STUDY_QUIZ_SIZE);
-  const others = pickQuizItems({
-    pool: pool.filter((item) => !due.includes(item)),
-    progress,
-    recentQuizRounds,
-    size: STUDY_QUIZ_SIZE - due.length,
-    random,
-  });
   return (
-    [...due, ...others]
+    (due.length ? due : pickQuizItems({ pool, progress, recentQuizRounds, random }))
       .map((item) =>
         buildQuizQuestion(
           item,

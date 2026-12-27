@@ -149,6 +149,17 @@ check("learned cards come back: missed ones next day, the rest after a week", ()
   assert.deepEqual(dueReviews(items, progress, now).map((item) => item.id), ["missed", "older"]);
 });
 
+check("cards fall due by date, not by the hour they were answered", () => {
+  const isDue = (record, now) => dueReviews([{ id: "a" }], { a: { rating: "good", ...record } }, now).length === 1;
+  const missed = { lastQuizCorrect: false, lastQuizAt: new Date(2026, 11, 26, 21).toISOString() };
+  assert.ok(!isDue(missed, new Date(2026, 11, 26, 23, 59)));
+  assert.ok(isDue(missed, new Date(2026, 11, 27, 0, 1)), "missed at night, back in the morning");
+  const right = { lastQuizCorrect: true, lastQuizAt: new Date(2026, 11, 20, 21).toISOString() };
+  assert.ok(!isDue(right, new Date(2026, 11, 26, 23, 59)));
+  assert.ok(isDue(right, new Date(2026, 11, 27, 0, 1)));
+  assert.equal(nextReviews(right, true, +new Date(2026, 11, 27, 0, 1)), 1, "a right answer that day counts");
+});
+
 check("each right review makes the next gap longer, and a miss starts over", () => {
   const DAY = 86_400_000;
   const items = [{ id: "a" }];

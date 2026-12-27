@@ -162,14 +162,17 @@ for (const card of vocabulary.filter((entry, index) => index % 9 === 0 && !entry
   }
 }
 
-// Review mode asks what is due before anything else.
+// Review mode asks only what is due, so its end can be told; once nothing is, any learned card.
 {
   const now = Date.parse("2026-12-20T00:00:00Z");
   const good = (at) => ({ rating: "good", lastQuizCorrect: true, lastQuizAt: at, quizAttempts: 2, quizCorrect: 2 });
-  const progress = Object.fromEntries(cards.map((card, index) => [card.id, good(index < 2 ? "2026-10-01" : "2026-12-19")]));
-  const round = buildStudyQuiz({ pool: cards, progress, now }).map((question) => question.itemId);
-  assert.equal(round.length, 3);
-  assert.deepEqual(round.slice(0, 2).sort(), ["card-1", "card-2"]);
+  const round = (dueCount) => {
+    const progress = Object.fromEntries(cards.map((card, index) => [card.id, good(index < dueCount ? "2026-10-01" : "2026-12-19")]));
+    return buildStudyQuiz({ pool: cards, progress, now }).map((question) => question.itemId).sort();
+  };
+  assert.deepEqual(round(2), ["card-1", "card-2"]);
+  assert.equal(round(5).length, 3);
+  assert.equal(round(0).length, 3);
 }
 
 // A round is over for its batch once only reviews are left to ask.
